@@ -1,16 +1,16 @@
 /* Service worker do Soul. Muda VERSION a cada publicação: o navegador troca o cache e avisa o app ("Nova versão disponível"). */
-const VERSION = "2026-12-30.1";
+const VERSION = "2026-12-31.1043";
 const CACHE = "soul-app-" + VERSION, FONTS = "soul-fonts";
 const CORE = [
   "./",
   "index.html",
   "manifest.webmanifest",
   "assets/logo.svg",
+  "assets/icons/apple-touch-icon.png",
+  "assets/icons/favicon-32.png",
   "assets/icons/icon-192.png",
   "assets/icons/icon-512.png",
   "assets/icons/icon-maskable-512.png",
-  "assets/icons/apple-touch-icon.png",
-  "assets/icons/favicon-32.png",
   "css/base.css",
   "css/components.css",
   "css/pages.css",
@@ -18,6 +18,7 @@ const CORE = [
   "js/core/dates.js",
   "js/core/store.js",
   "js/core/covers.js",
+  "js/core/config.js",
   "js/core/ui.js",
   "js/core/domain.js",
   "js/pages/overview.js",
@@ -28,6 +29,7 @@ const CORE = [
   "js/pages/workouts.js",
   "js/pages/progress.js",
   "js/components/dialogs.js",
+  "js/core/sync.js",
   "js/main.js"
 ];
 

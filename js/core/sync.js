@@ -1,0 +1,198 @@
+/* Conta e sincronização (Supabase por REST, sem bibliotecas).
+   Local primeiro: o app sempre funciona sem internet. A nuvem é uma cópia única do estado inteiro que segue você entre aparelhos.
+   - Envio: depois de cada alteração (1,5 s), com "gravação condicional": só grava se a nuvem ainda for a versão que este aparelho viu.
+   - Busca: ao abrir, ao voltar para o app, ao reconectar e a cada minuto com o app visível.
+   - Nunca sobrescreve em silêncio: se os dois lados mudaram, pergunta. Antes de trocar o estado local por outro, guarda uma cópia. */
+const AUTH_K = "soul.auth", SYNC_K = "soul.sync";
+const jget = (k, d) => { try { return JSON.parse(localStorage.getItem(k)) ?? d; } catch { return d; } };
+const jset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const cloudOn = () => !!(typeof CLOUD !== "undefined" && CLOUD.url && CLOUD.key);
+let auth = jget(AUTH_K, null), syn = jget(SYNC_K, { baseAt: null, dirty: false, lastOk: null });
+let syncSt = "off", syncMsg = "", pushT = null, busy = false, again = false, ver = 0, pending = null, pendingKind = "conflict";
+
+class HttpErr extends Error { constructor(status, body) { super(`HTTP ${status}`); this.status = status; this.body = body || ""; } }
+const syncPristine = d => JSON.stringify(sanitize(d)) === JSON.stringify(sanitize(defaults()));
+const hhmm2 = iso8 => { const d = new Date(iso8); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
+
+/* ---------- estado visível (ícone no topo e tela de conta) ---------- */
+const SY_TXT = { off: "Entrar para sincronizar", busy: "Sincronizando…", ok: "Sincronizado", offline: "Sem internet: suas mudanças ficam guardadas e sobem quando voltar", err: "Não foi possível sincronizar", auth: "A sessão expirou: entre de novo", conflict: "Escolha qual versão manter" };
+function setSync(s, msg = "") {
+  syncSt = s; syncMsg = msg;
+  const b = $("sync-b"); if (b) { b.dataset.s = s; b.title = "Nuvem · " + syncLabel(); }
+  const el = $("sy-st"); if (el) el.textContent = syncLabel();
+}
+const syncLabel = () => syncMsg || (syncSt === "ok" && syn.lastOk ? `Sincronizado às ${hhmm2(syn.lastOk)}` : SY_TXT[syncSt]);
+
+/* ---------- acesso à API ---------- */
+function saveAuth(j) {
+  auth = { access: j.access_token, refresh: j.refresh_token, exp: Date.now() + (j.expires_in || 3600) * 1000, uid: j.user?.id || auth?.uid, email: j.user?.email || auth?.email };
+  jset(AUTH_K, auth);
+}
+async function refreshAuth() {
+  if (!auth?.refresh) return false;
+  try {
+    const r = await fetch(`${CLOUD.url}/auth/v1/token?grant_type=refresh_token`, { method: "POST", headers: { apikey: CLOUD.key, "Content-Type": "application/json" }, body: JSON.stringify({ refresh_token: auth.refresh }) });
+    if (r.ok) { saveAuth(await r.json()); return true; }
+    if ([400, 401, 403].includes(r.status)) { setSync("auth"); }
+  } catch {}
+  return false;
+}
+async function sbFetch(path, o = {}, retry = true) {
+  if (auth && auth.exp - Date.now() < 60000) await refreshAuth();
+  const h = { apikey: CLOUD.key, "Content-Type": "application/json", ...(o.headers || {}) };
+  if (auth) h.Authorization = "Bearer " + auth.access;
+  const r = await fetch(CLOUD.url + path, { ...o, headers: h });   // falha de rede lança TypeError
+  if (r.status === 401 && auth && retry && await refreshAuth()) return sbFetch(path, o, false);
+  return r;
+}
+const must = async r => { if (!r.ok) throw new HttpErr(r.status, await r.text().catch(() => "")); return r.json(); };
+const encq = encodeURIComponent;
+async function getRemote(full) { const a = await must(await sbFetch(`/rest/v1/app_state?select=${full ? "data,updated_at" : "updated_at"}&user_id=eq.${auth.uid}`)); return a[0] || null; }
+async function createRemote() {
+  const r = await sbFetch("/rest/v1/app_state", { method: "POST", headers: { Prefer: "return=representation" }, body: JSON.stringify({ user_id: auth.uid, data: state }) });
+  if (r.status === 409) return null; const a = await must(r); return a[0].updated_at;
+}
+async function patchRemote(base) {
+  const a = await must(await sbFetch(`/rest/v1/app_state?user_id=eq.${auth.uid}&updated_at=eq.${encq(base)}`, { method: "PATCH", headers: { Prefer: "return=representation" }, body: JSON.stringify({ data: state }) }));
+  return a[0]?.updated_at || null;   // vazio = a nuvem mudou desde a última vez que este aparelho a viu
+}
+
+/* ---------- ciclo de sincronização ---------- */
+const blocked = () => (modalOpen() && $("md").dataset.sync !== "1") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+const later = () => setTimeout(() => syncNow("later"), 8000);
+function markOk(updatedAt, v0) {
+  syn = { baseAt: updatedAt, dirty: v0 !== ver, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
+  setSync("ok"); if (syn.dirty) schedulePush();
+}
+function applyRemote(rem) {
+  if (!syncPristine(state)) snapshotBackup("pre-sync");
+  state = sanitize(rem.data); persist();
+  syn = { baseAt: rem.updated_at, dirty: false, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
+  setSync("ok"); emit("cloud");
+}
+async function pushLocal(base, v0) {
+  const ua = base === null ? await createRemote() : await patchRemote(base);
+  if (ua) { markOk(ua, v0); return true; }
+  return false;
+}
+async function syncNow(reason = "auto") {
+  if (!auth || !cloudOn()) return;
+  if (syncSt === "conflict" && pending) return;   // aguardando a escolha do usuário
+  if (busy) { again = true; return; }
+  busy = true; clearTimeout(pushT); if (syncSt !== "conflict") setSync("busy");
+  try {
+    const v0 = ver, light = await getRemote(false);
+    if (light && syn.baseAt && light.updated_at === syn.baseAt) {
+      if (syn.dirty) { if (!(await pushLocal(syn.baseAt, v0))) await decide(await getRemote(true), v0); }
+      else setSync("ok");
+    } else await decide(light ? await getRemote(true) : null, v0);
+  } catch (e) { syncFail(e); }
+  finally { busy = false; if (again) { again = false; schedulePush(); } }
+}
+async function decide(rem, v0) {
+  if (!rem) { syn.baseAt = null; if (!(await pushLocal(null, v0))) setSync("err", "A nuvem já tem dados. Tente sincronizar de novo."); return; }
+  const lp = syncPristine(state), rp = syncPristine(rem.data);
+  if (!syn.baseAt) {   // primeira vez neste aparelho
+    if (rp && lp) { markOk(rem.updated_at, v0); return; }
+    if (rp) { if (!(await pushLocal(rem.updated_at, v0))) setSync("err", "A nuvem mudou durante o envio. Tente de novo."); return; }
+    if (lp) { if (blocked()) return later(); applyRemote(rem); return; }
+    return ask("first", rem);
+  }
+  if (rem.updated_at !== syn.baseAt) {   // outro aparelho gravou
+    if (!syn.dirty) { if (blocked()) return later(); applyRemote(rem); return; }
+    return ask("conflict", rem);
+  }
+  if (syn.dirty) { if (!(await pushLocal(rem.updated_at, v0))) setSync("err", "A nuvem mudou durante o envio. Tente de novo."); }
+}
+function syncFail(e) {
+  if (e instanceof TypeError || !navigator.onLine) { setSync("offline"); setTimeout(() => syncNow("retry"), 30000); return; }
+  if (e instanceof HttpErr && /42501|permission denied/i.test(e.body)) { setSync("err", "O banco ainda não liberou o acesso. Rode o final do arquivo supabase-setup.sql."); return; }
+  if (e instanceof HttpErr && [401, 403].includes(e.status)) { setSync("auth"); return; }
+  console.error(e); setSync("err", "Erro ao sincronizar (" + (e.status || "rede") + "). Seus dados continuam salvos neste aparelho.");
+}
+function schedulePush() { if (!auth || !cloudOn()) return; clearTimeout(pushT); pushT = setTimeout(() => syncNow("push"), 1500); }
+
+/* alterações locais marcam "não enviado"; importar também conta como alteração do usuário */
+subscribe(src => {
+  if (!auth || !cloudOn() || ["cloud", "storage-error", "external"].includes(src)) return;
+  ver++; syn.dirty = true; jset(SYNC_K, syn); if (!busy && syncSt !== "conflict") setSync(navigator.onLine ? "busy" : "offline"); schedulePush();
+});
+
+/* ---------- perguntas ao usuário (nunca sobrescreve em silêncio) ---------- */
+function ask(kind, rem) {
+  pending = rem; pendingKind = kind; setSync("conflict");
+  const first = kind === "first";
+  openModal(mh(first ? "Já existem dados na nuvem" : "Mudanças nos dois lugares", first ? "Este aparelho e a nuvem têm informações diferentes" : "Outro aparelho gravou enquanto você alterava este") +
+    `<p class="hint" style="margin-top:6px">${first ? "Escolha qual versão vira a principal." : "Escolha qual versão manter."} Nada é apagado sem cópia: a versão que perder fica guardada (neste aparelho ou no histórico da nuvem).</p>
+     <div class="acts" style="flex-direction:column"><button class="btn pr" data-a="syCloud">Usar a da nuvem</button><button class="btn" data-a="syLocal">Manter a deste aparelho</button></div>`);
+  $("md").dataset.sync = "1";
+}
+actions.syCloud = () => { if (!pending) return; applyRemote(pending); pending = null; closeModal(); toast("Dados da nuvem carregados. Uma cópia do que havia aqui foi guardada."); };
+actions.syLocal = async () => {
+  if (!pending) return; syn.baseAt = pending.updated_at; syn.dirty = true; jset(SYNC_K, syn); pending = null; closeModal(); setSync("busy");
+  await syncNow("keep-local"); if (syncSt === "ok") toast("Versão deste aparelho enviada. A anterior ficou no histórico da nuvem.");
+};
+
+/* ---------- tela de conta ---------- */
+actions.syncOpen = () => {
+  if (syncSt === "conflict" && pending) return ask(pendingKind, pending);
+  if (!auth) {
+    openModal(mh("Entrar na nuvem", "Para usar o Soul no PC e no celular") +
+      `<label class="lb">E-mail<input class="inp" id="sy-e" type="email" autocomplete="username" inputmode="email" autocapitalize="off" autofocus></label>
+       <label class="lb">Senha<input class="inp" id="sy-p" type="password" autocomplete="current-password"></label>
+       <div class="err" id="sy-err" role="alert"></div>
+       <p class="hint">Use o e-mail e a senha da conta que você criou no Supabase. O cadastro está fechado a outras pessoas. Seus dados continuam funcionando sem internet.</p>
+       <div class="acts"><button class="btn gh" data-a="close">Agora não</button><button class="btn pr" data-a="syLogin" id="sy-go">Entrar</button></div>`);
+  } else {
+    openModal(mh("Conta e sincronização", auth.email || "") +
+      `<div class="sy-box"><span class="sy-dot"></span><div><b id="sy-st">${esc(syncLabel())}</b><div class="small muted">${syn.dirty ? "Há mudanças ainda não enviadas." : "Tudo enviado."}</div></div></div>
+       <div class="acts"><button class="btn pr" data-a="syNow">Sincronizar agora</button><button class="btn" data-a="syHist">Versões anteriores</button></div>
+       <div class="acts" id="sy-o"><button class="btn dg gh" data-a="syOut">Sair da conta neste aparelho</button></div>
+       <div class="acts" id="sy-oc" hidden><span class="muted" style="align-self:center;flex:2">Sair? Os dados ficam neste aparelho.</span><button class="btn" data-a="syOutNo">Não</button><button class="btn pr" data-a="syOutYes">Sair</button></div>`);
+  }
+  $("md").dataset.sync = "1";
+};
+actions.syLogin = async () => {
+  const e = $("sy-e").value.trim(), p = $("sy-p").value, err = $("sy-err"), go = $("sy-go");
+  if (!e || !p) { err.textContent = "Informe o e-mail e a senha."; return; }
+  go.disabled = true; err.textContent = "";
+  try {
+    const r = await fetch(`${CLOUD.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: CLOUD.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: e, password: p }) });
+    if (!r.ok) { err.textContent = r.status === 400 ? "E-mail ou senha incorretos." : "Não foi possível entrar (" + r.status + ")."; go.disabled = false; return; }
+    saveAuth(await r.json()); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn); closeModal(); toast("Conectado"); syncNow("login");
+  } catch { err.textContent = "Sem conexão com a internet."; go.disabled = false; }
+};
+addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "sy-p") actions.syLogin(); });
+actions.syNow = () => { syncNow("manual"); };
+actions.syOut = () => { $("sy-o").hidden = true; $("sy-oc").hidden = false; };
+actions.syOutNo = () => { $("sy-oc").hidden = true; $("sy-o").hidden = false; };
+actions.syOutYes = () => {
+  try { if (auth) sbFetch("/auth/v1/logout", { method: "POST" }, false).catch(() => {}); } catch {}
+  auth = null; pending = null; localStorage.removeItem(AUTH_K); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn); clearTimeout(pushT);
+  setSync("off"); closeModal(); toast("Você saiu. Os dados continuam neste aparelho.");
+};
+actions.syHist = async () => {
+  openModal(mh("Versões anteriores", "Cópias automáticas guardadas na nuvem") + `<div id="sy-h" class="small muted">Carregando…</div><div class="acts end"><button class="btn gh" data-a="syncOpen">Voltar</button></div>`); $("md").dataset.sync = "1";
+  try {
+    const a = await must(await sbFetch("/rest/v1/app_state_history?select=id,saved_at&order=id.desc&limit=12"));
+    $("sy-h").innerHTML = a.length ? `<div class="pick" style="max-height:320px">${a.map(x => `<label style="cursor:default"><span><b>${fmtBR(iso(new Date(x.saved_at)))} às ${hhmm2(x.saved_at)}</b></span><button class="btn sm" data-a="syRestore" data-id="${x.id}">Restaurar</button></label>`).join("")}</div>` : "Ainda não há versões anteriores. Elas aparecem conforme você usa o app.";
+  } catch (e) { $("sy-h").textContent = "Não foi possível carregar o histórico agora."; }
+};
+actions.syRestore = async el => {
+  el.disabled = true;
+  try {
+    const a = await must(await sbFetch(`/rest/v1/app_state_history?select=data&id=eq.${+el.dataset.id}`)); if (!a[0]) throw new Error("vazio");
+    snapshotBackup("pre-restore"); replaceState(a[0].data); closeModal(); toast("Versão restaurada. A atual ficou guardada nas cópias.");
+  } catch { el.disabled = false; toast("Não consegui restaurar essa versão.", true); }
+};
+
+/* ---------- início ---------- */
+function syncInit() {
+  const b = $("sync-b"); if (!cloudOn()) { if (b) b.hidden = true; return; }
+  $("sync-ic").innerHTML = ic("cloud");
+  setSync(auth ? "busy" : "off");
+  if (auth) syncNow("start");
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) syncNow("focus"); });
+  addEventListener("online", () => syncNow("online")); addEventListener("offline", () => { if (auth) setSync("offline"); });
+  setInterval(() => { if (!document.hidden && auth && !blocked()) syncNow("poll"); }, 60000);
+}

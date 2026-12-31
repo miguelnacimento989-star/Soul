@@ -39,6 +39,7 @@ const P = {
   spark: '<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8z"/>',
   gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 00.3 1.8l.1.1a2 2 0 01-2.8 2.8l-.1-.1a1.7 1.7 0 00-1.8-.3 1.7 1.7 0 00-1 1.5V21a2 2 0 01-4 0v-.1a1.7 1.7 0 00-1.1-1.5 1.7 1.7 0 00-1.8.3l-.1.1a2 2 0 01-2.8-2.8l.1-.1a1.7 1.7 0 00.3-1.8 1.7 1.7 0 00-1.5-1H3a2 2 0 010-4h.1a1.7 1.7 0 001.5-1.1 1.7 1.7 0 00-.3-1.8l-.1-.1a2 2 0 012.8-2.8l.1.1a1.7 1.7 0 001.8.3H9a1.7 1.7 0 001-1.5V3a2 2 0 014 0v.1a1.7 1.7 0 001 1.5 1.7 1.7 0 001.8-.3l.1-.1a2 2 0 012.8 2.8l-.1.1a1.7 1.7 0 00-.3 1.8V9a1.7 1.7 0 001.5 1H21a2 2 0 010 4h-.1a1.7 1.7 0 00-1.5 1z"/>',
   note: '<path d="M5 4h14v12l-5 5H5zM14 21v-5h5M8 9h8M8 13h4"/>',
+  cloud: '<path d="M7 18a4 4 0 01-.6-7.95A6 6 0 0118.2 9.6 4.2 4.2 0 0117.5 18z"/>',
   walk: '<circle cx="13" cy="4.5" r="2"/><path d="M12 8l-2 5 3 3 1 5M10 13l-3 2M12 8l3 3 3 1M13 16l-3 5"/>',
   info: '<circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.01"/>'
 };
@@ -67,7 +68,7 @@ let lastFocus = null;
 const mh = (title, sub = "") => `<div class="mh"><div><h3 id="mtitle">${esc(title)}</h3>${sub ? `<div class="msub">${esc(sub)}</div>` : ""}</div><button class="x" data-a="close" aria-label="Fechar">${ic("close")}</button></div>`;
 function openModal(html, o = {}) {
   lastFocus = document.activeElement; const md = $("md");
-  md.className = "md" + (o.wide ? " wide" : ""); md.setAttribute("aria-labelledby", "mtitle"); md.innerHTML = html;
+  md.removeAttribute("data-sync"); md.className = "md" + (o.wide ? " wide" : ""); md.setAttribute("aria-labelledby", "mtitle"); md.innerHTML = html;
   $("ov").classList.add("on"); document.body.classList.add("lock");
   (md.querySelector("[autofocus]") || md.querySelector("input:not([type=hidden]),textarea,select,button:not(.x)") || md.querySelector("button"))?.focus();
 }

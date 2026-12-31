@@ -75,7 +75,7 @@ function initPwa() {
 
 (function init() {
   $("capture-ic").innerHTML = ic("plus"); $("bell-ic").innerHTML = ic("bell");
-  load(); applyAvatar(); renderNav(); route(); initPwa();
+  load(); applyAvatar(); renderNav(); route(); initPwa(); syncInit();
   if (meta.loadNote) toast(meta.loadNote, true);
   else if (meta.migrated) toast("Dados da versão anterior importados. Os originais não foram alterados.");
   coverLoad().then(() => { if (current === "biblioteca" || current === "visao-geral") renderCurrent(); });
