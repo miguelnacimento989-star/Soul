@@ -11,7 +11,10 @@ let auth = jget(AUTH_K, null), syn = jget(SYNC_K, { baseAt: null, dirty: false, 
 let syncSt = "off", syncMsg = "", pushT = null, busy = false, again = false, ver = 0, pending = null, pendingKind = "conflict";
 
 class HttpErr extends Error { constructor(status, body) { super(`HTTP ${status}`); this.status = status; this.body = body || ""; } }
-const syncPristine = d => JSON.stringify(sanitize(d)) === JSON.stringify(sanitize(defaults()));
+/* "Só o exemplo": o aparelho local é inicial se o usuário nunca alterou nada; a nuvem é inicial se for igual ao exemplo (ids e datas de criação aleatórios não contam). */
+const normS = d => JSON.stringify(sanitize(d), (k, v) => (k === "id" || k === "created" ? undefined : v));
+const syncPristine = d => normS(d) === normS(defaults());
+const localPristine = () => { try { return !localStorage.getItem("soul.touched"); } catch { return false; } };
 const hhmm2 = iso8 => { const d = new Date(iso8); return `${pad(d.getHours())}:${pad(d.getMinutes())}`; };
 
 /* ---------- estado visível (ícone no topo e tela de conta) ---------- */
@@ -58,15 +61,15 @@ async function patchRemote(base) {
 }
 
 /* ---------- ciclo de sincronização ---------- */
-const blocked = () => (modalOpen() && $("md").dataset.sync !== "1") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || "");
+const blocked = () => !document.documentElement.classList.contains("gate") && ((modalOpen() && $("md").dataset.sync !== "1") || /INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName || ""));
 const later = () => setTimeout(() => syncNow("later"), 8000);
 function markOk(updatedAt, v0) {
   syn = { baseAt: updatedAt, dirty: v0 !== ver, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
   setSync("ok"); if (syn.dirty) schedulePush(); filesSoon();
 }
 function applyRemote(rem) {
-  if (!syncPristine(state)) snapshotBackup("pre-sync");
-  state = sanitize(rem.data); persist();
+  if (!localPristine()) snapshotBackup("pre-sync");
+  state = sanitize(rem.data); markTouched(); persist();
   syn = { baseAt: rem.updated_at, dirty: false, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
   setSync("ok"); emit("cloud");
 }
@@ -91,7 +94,8 @@ async function syncNow(reason = "auto") {
 }
 async function decide(rem, v0) {
   if (!rem) { syn.baseAt = null; if (!(await pushLocal(null, v0))) setSync("err", "A nuvem já tem dados. Tente sincronizar de novo."); return; }
-  const lp = syncPristine(state), rp = syncPristine(rem.data);
+  const lp = localPristine(), rp = syncPristine(rem.data);
+  if (!syn.baseAt && normS(rem.data) === normS(state)) { markOk(rem.updated_at, v0); return; }   // já são iguais
   if (!syn.baseAt) {   // primeira vez neste aparelho
     if (rp && lp) { markOk(rem.updated_at, v0); return; }
     if (rp) { if (!(await pushLocal(rem.updated_at, v0))) setSync("err", "A nuvem mudou durante o envio. Tente de novo."); return; }
@@ -169,7 +173,7 @@ actions.syOutNo = () => { $("sy-oc").hidden = true; $("sy-o").hidden = false; };
 actions.syOutYes = () => {
   try { if (auth) sbFetch("/auth/v1/logout", { method: "POST" }, false).catch(() => {}); } catch {}
   auth = null; pending = null; localStorage.removeItem(AUTH_K); localStorage.removeItem("soul.cvknown"); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn); clearTimeout(pushT);
-  setSync("off"); closeModal(); toast("Você saiu. Os dados continuam neste aparelho.");
+  localStorage.removeItem("soul.guest"); setSync("off"); closeModal(); gateShow(); toast("Você saiu. Os dados continuam neste aparelho.");
 };
 actions.syHist = async () => {
   openModal(mh("Versões anteriores", "Cópias automáticas guardadas na nuvem") + `<div id="sy-h" class="small muted">Carregando…</div><div class="acts end"><button class="btn gh" data-a="syncOpen">Voltar</button></div>`); $("md").dataset.sync = "1";
@@ -265,9 +269,31 @@ async function coverBlob(id) {
   try { return await (await fetch(coverUrls[id])).blob(); } catch { return null; }
 }
 
+/* ---------- tela de acesso (aparelho novo) ---------- */
+const gateShow = () => { document.documentElement.classList.add("gate"); const e = $("g-e"); if (e) { e.value = ""; $("g-p").value = ""; $("g-err").textContent = ""; setTimeout(() => e.focus(), 60); } };
+const gateHide = () => document.documentElement.classList.remove("gate");
+async function gateLogin() {
+  const e = $("g-e").value.trim(), p = $("g-p").value, err = $("g-err"), go = $("g-go");
+  if (!e || !p) { err.textContent = "Informe o e-mail e a senha."; return; }
+  go.disabled = true; go.textContent = "Entrando…"; err.textContent = "";
+  try {
+    const r = await fetch(`${CLOUD.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: CLOUD.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: e, password: p }) });
+    if (!r.ok) { err.textContent = r.status === 400 ? "E-mail ou senha incorretos." : "Não foi possível entrar (" + r.status + ")."; go.disabled = false; go.textContent = "Entrar"; return; }
+    saveAuth(await r.json()); localStorage.removeItem("soul.guest"); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn);
+    $("g-p").value = ""; go.textContent = "Carregando seus dados…";
+    await Promise.race([syncNow("login"), new Promise(res => setTimeout(res, 15000))]);   // abre já com os dados da nuvem; se demorar, entra mesmo assim
+    gateHide(); go.disabled = false; go.textContent = "Entrar";
+  } catch { err.textContent = "Sem conexão com a internet."; go.disabled = false; go.textContent = "Entrar"; }
+}
+actions.gateEye = () => { const p = $("g-p"), show = p.type === "password"; p.type = show ? "text" : "password"; $("g-eye").innerHTML = ic(show ? "eyeoff" : "eye"); $("g-eye").setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); };
+actions.gateGuest = () => { localStorage.setItem("soul.guest", "1"); gateHide(); };
+$("g-f")?.addEventListener("submit", ev => { ev.preventDefault(); gateLogin(); });
+
 /* ---------- início ---------- */
 function syncInit() {
-  const b = $("sync-b"); if (!cloudOn()) { if (b) b.hidden = true; return; }
+  const b = $("sync-b"); if (!cloudOn()) { gateHide(); if (b) b.hidden = true; return; }
+  $("g-logo").innerHTML = LOGO; $("g-eye").innerHTML = ic("eye");
+  if (document.documentElement.classList.contains("gate")) setTimeout(() => $("g-e")?.focus(), 80);
   $("sync-ic").innerHTML = ic("cloud");
   setSync(auth ? "busy" : "off");
   if (auth) syncNow("start");

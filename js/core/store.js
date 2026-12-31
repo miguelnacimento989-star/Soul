@@ -128,6 +128,7 @@ function persist() {
   catch (e) { meta.storageError = true; emit("storage-error"); return false; }
 }
 function load() {
+  try { if ((localStorage.getItem(KEY) || localStorage.getItem("lifeos.v2")) && !localStorage.getItem("soul.touched")) markTouched(); } catch {}   // já havia dados antes desta regra: trata como dados reais
   let raw = null, txt = null;
   /* Migração do nome: se ainda não existe soul.v2 mas existe lifeos.v2, COPIA (nunca move nem apaga). Se a cópia falhar, lê direto do antigo. */
   try {
@@ -151,8 +152,10 @@ function load() {
   persist();
 }
 /* Todas as escritas passam por aqui: muta o estado, grava e avisa as telas. */
-function commit(fn, src = "local") { fn(state); const ok = persist(); emit(src); return ok; }
-function replaceState(raw) { state = sanitize(raw); const ok = persist(); emit("replace"); return ok; }
+/* "soul.touched": o usuário já mexeu nos dados neste aparelho (usado pela nuvem para saber se este aparelho é só o exemplo inicial). */
+const markTouched = () => { try { localStorage.setItem("soul.touched", "1"); } catch {} };
+function commit(fn, src = "local") { fn(state); markTouched(); const ok = persist(); emit(src); return ok; }
+function replaceState(raw) { state = sanitize(raw); markTouched(); const ok = persist(); emit("replace"); return ok; }
 
 /* Outra aba alterou os dados */
 addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { state = sanitize(JSON.parse(e.newValue)); emit("external"); } catch {} } });
