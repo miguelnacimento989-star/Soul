@@ -1,0 +1,15 @@
+/* Tokens do design system. Tudo que é cor, raio, espaçamento e tipografia nasce aqui. */
+:root {
+  --bg: #070403;
+  --tx: #f6efe8; --mut: #a89b8f; --dim: #6b6058;
+  --amb: #f0602f; --amb-hi: #ff7a4a; --amb-s: rgba(240,96,48,.13); --amb-m: rgba(240,96,48,.24); --amb-b: rgba(240,96,48,.4);
+  --ok: #9cc98a; --ok-s: rgba(156,201,138,.12); --warn: #e0a84e; --info: #8ea3ba;
+  --line: rgba(255,255,255,.08); --line-2: rgba(255,255,255,.14);
+  --s1: rgba(255,255,255,.035); --s2: rgba(255,255,255,.06); --s3: rgba(255,255,255,.1);
+  --glass: linear-gradient(180deg, rgba(255,255,255,.065), rgba(255,255,255,.02));
+  --r-xl: 28px; --r-lg: 22px; --r-md: 16px; --r-sm: 11px;
+  --sp-1: 4px; --sp-2: 8px; --sp-3: 12px; --sp-4: 16px; --sp-5: 20px; --sp-6: 28px;
+  --fs-xs: 11.5px; --fs-sm: 12.5px; --fs-base: 14px; --fs-md: 16px; --fs-lg: 20px; --fs-xl: 28px; --fs-2xl: 40px;
+  --shadow: 0 16px 40px rgba(0,0,0,.34);
+  --ease: cubic-bezier(.2,.7,.2,1);
+}
