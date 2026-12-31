@@ -292,7 +292,7 @@ $("g-f")?.addEventListener("submit", ev => { ev.preventDefault(); gateLogin(); }
 /* ---------- início ---------- */
 function syncInit() {
   const b = $("sync-b"); if (!cloudOn()) { gateHide(); if (b) b.hidden = true; return; }
-  $("g-logo").innerHTML = LOGO; $("g-eye").innerHTML = ic("eye");
+  $("g-logo").innerHTML = LOGO.replace(/sgt/g, "sgt-g");   // id único: ids repetidos quebravam o gradiente do logo do menu $("g-eye").innerHTML = ic("eye");
   if (document.documentElement.classList.contains("gate")) setTimeout(() => $("g-e")?.focus(), 80);
   $("sync-ic").innerHTML = ic("cloud");
   setSync(auth ? "busy" : "off");

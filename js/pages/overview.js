@@ -121,7 +121,7 @@ function WaterCard(at) {
 const lvBar = (lv, prev) => `<span class="lvb" aria-hidden="true">${[0, 1, 2, 3, 4].map(i => `<i class="${i <= lv ? "on" : ""} ${i <= lv && i > prev ? "n" : ""}" style="--i:${Math.max(0, i - prev - 1)}"></i>`).join("")}</span>`;
 function SkillsCard() {
   const head = n => `<h2>Habilidades <a class="more" href="#habilidades">${n ? "Ver todas" : ""}</a></h2>`;
-  if (!state.skills.length) return `<article class="card skills">${head(0)}<div class="empty c"><div class="ico">${ic("spark")}</div><b>Evolua suas habilidades</b><span>Crie etapas e acompanhe seu nível.</span><a class="btn pr sm" href="#habilidades">${ic("plus")}Criar habilidade</a></div></article>`;
+  if (!state.skills.length) return `<article class="card skills">${head(0)}<div class="empty c"><div class="ico">${ic("medal")}</div><b>Evolua suas habilidades</b><span>Crie etapas e acompanhe seu nível.</span><a class="btn pr sm" href="#habilidades">${ic("plus")}Criar habilidade</a></div></article>`;
   const list = state.skills.slice(0, 2);
   return `<article class="card skills">${head(1)}<ul class="sklist">${list.map(k => { const f = skillInfo(k), pl = ovFrom("lv:" + k.id, f.lv, -1), fxk = ovFxTake("sk:" + k.id);
     return `<li class="${fxk ? "fx" : ""} ${pl >= 0 && f.lv > pl ? "up" : ""}"><div class="sk-h"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></div>${lvBar(f.lv, pl)}
@@ -141,7 +141,7 @@ function renderOverview() {
   if (tl && idx >= 0 && nx.id !== ovLastNx) { const li = tl.children[idx]; if (li) tl.scrollLeft = Math.max(0, li.offsetLeft - 24); }
   else if (tl) tl.scrollLeft = prevScroll; // re-renderizar não pode "pular" a agenda que o usuário rolou
   ovLastNx = nx?.id ?? null;
-  $("bell").classList.toggle("on", state.reminders.some(r => !r.done && dueRank(r, at) <= 1));
+
 }
 const overviewHeader = () => { const at = now(), { list, nx } = planFor(at, at); return { title: greet(), sub: dateTxt(), msg: dayMessage(list, nx, at) }; };
 

@@ -7,8 +7,7 @@ function renderRoutine() {
   const at = now(), tk = iso(at), R = view(), days = DAYS.map((_, i) => addDays(rWs, i)), dirty = isDirty();
   const pz = days.map(d => pausedOn(d)), sel = rDay >= 0 ? rDay : Math.max(0, days.findIndex(d => iso(d) === tk));
   const body = R.rows.map(r => `<tr><th class="hr" scope="row">${esc(r.time)}</th>${days.map((d, i) => {
-    const t = r.cells[i], k = iso(d), tdy = k === tk ? " tdy" : "";
-    if (pz[i]) return `<td class="c off${tdy}"></td>`;
+    const k = iso(d), t = pz[i] ? (R.over?.[k]?.[r.id] || "") : r.cells[i], tdy = k === tk ? " tdy" : "";
     if (!t) return `<td class="c e${tdy}"><button class="ct" data-a="cellEdit" data-id="${r.id}|${i}" aria-label="Adicionar atividade: ${DAYS[i]}, ${esc(r.time)}">${ic("plus")}</button></td>`;
     const done = !!R.checks[`${k}|${r.id}`], late = !done && k < tk;
     return `<td class="c ${done ? "dn" : late ? "lt" : ""}${tdy}"><div class="ci"><label class="ck"><input type="checkbox" data-c="rtChk" data-k="${r.id}|${i}" ${done ? "checked" : ""} aria-label="Concluída: ${esc(t)}, ${DAYS[i]}"></label><button class="ct" data-a="cellEdit" data-id="${r.id}|${i}">${esc(t).replace(/\//g, "/<wbr>")}</button></div></td>`;
@@ -18,7 +17,7 @@ function renderRoutine() {
   $("p-rotina-semanal").innerHTML = `<div class="rl"><div class="rcol">
     <div class="card rbar"><div class="wk2"><div><small>Semana selecionada</small><b>${range}</b></div>${dirty ? `<span class="pill am"><i></i>Alterações pendentes</span>` : ""}</div>
       <div class="ba"><button class="btn gh sm" data-a="rtCancel" ${dirty ? "" : "disabled"}>Cancelar</button><button class="btn pr sm" data-a="rtSave" ${dirty ? "" : "disabled"}>Salvar alterações</button></div></div>
-    <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div>${pz[sel] ? `<div class="rpz"><b>${esc(pz[sel].label)}</b><span>Sem atividades neste dia. Para mudar, edite as pausas.</span></div>` : ""}<div class="sw${pz[sel] ? " pzd" : ""}"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b>${pz[i] ? "<i class=\"pz\">pausa</i>" : ""}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
+    <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div><div class="sw"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
     <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${pausesHtml()}${sideHtml(at, R)}</aside></div>`;
   $("nav-rotina-semanal")?.toggleAttribute("data-pend", dirty);
   if (renderRoutine.f) { document.querySelector(`[data-k="${renderRoutine.f}"]`)?.focus(); renderRoutine.f = null; }
@@ -40,7 +39,7 @@ function sideHtml(at, R) {
 const fmtPz = p => { const a = pd(p.from), b = pd(p.to), f = d => d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", ""); return p.from < "2001-01-01" ? `até ${f(b)} de ${b.getFullYear()}` : p.from === p.to ? `${f(a)} de ${a.getFullYear()}` : `${f(a)} – ${f(b)} de ${b.getFullYear()}`; };
 function pausesHtml() {
   const ps = (state.routine.pauses || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
-  return `<div class="card"><h2>Pausas da rotina ${ic("cal")}</h2><p class="hint" style="margin:6px 0 10px">Nos dias em pausa não há atividades planejadas, atrasadas nem cobradas.</p>
+  return `<div class="card"><h2>Pausas da rotina ${ic("cal")}</h2><p class="hint" style="margin:6px 0 10px">Estes períodos não seguem o modelo semanal: ficam vazios. Se você adicionar uma atividade num deles, ela vale só para aquele dia.</p>
     ${ps.length ? ps.map(p => `<div class="sl pzr"><span><b>${esc(p.label)}</b><br><small class="muted">${fmtPz(p)}</small></span><button class="x sm" data-a="pzDel" data-id="${p.id}" aria-label="Remover pausa ${esc(p.label)}">${ic("close")}</button></div>`).join("") : `<div class="muted small">Nenhuma pausa definida.</div>`}
     <button class="btn sm" style="margin-top:12px;width:100%" data-a="pzNew">${ic("plus")} Adicionar pausa</button></div>`;
 }
@@ -65,15 +64,15 @@ changes.rtChk = el => { const [r, d] = el.dataset.k.split("|"); setDraftCheck(`$
 actions.rtSave = () => { if (saveDraft()) toast("Alterações salvas"); else toast("Não foi possível salvar neste navegador", true); };
 actions.rtCancel = () => { cancelDraft(); renderRoutine(); toast("Alterações descartadas"); };
 actions.cellEdit = el => {
-  const [rid, d] = el.dataset.id.split("|"), r = view().rows.find(x => x.id === rid); rEd = { rid, d: +d }; const cur = r.cells[rEd.d];
+  const [rid, d] = el.dataset.id.split("|"), r = view().rows.find(x => x.id === rid), dk = iso(addDays(rWs, +d)), onlyDay = !!pausedOn(pd(dk)); rEd = { rid, d: +d, dk, onlyDay }; const cur = onlyDay ? (view().over?.[dk]?.[rid] || "") : r.cells[rEd.d];
   openModal(mh(cur ? "Editar atividade" : "Nova atividade", `${DAYS[rEd.d]} · ${r.time}`) +
     `<label class="lb">Atividade<input class="inp" id="cinp" maxlength="40" value="${esc(cur)}" autofocus></label>
-     <div class="hint">Vale para este horário em todas as semanas. Confirme depois em “Salvar alterações”.</div>
+     <div class="hint">${rEd.onlyDay ? "Vale só para este dia (período em pausa)." : "Vale para este horário em todas as semanas."} Confirme depois em “Salvar alterações”.</div>
      <div class="acts" id="cact"><button class="btn pr" data-a="cellSave">Aplicar</button>${cur ? `<button class="btn dg" data-a="cellClr">Limpar célula</button>` : ""}</div>
      <div class="acts" id="cconf" hidden><span class="muted" style="align-self:center;flex:2">Limpar esta célula?</span><button class="btn" data-a="cellNo">Cancelar</button><button class="btn pr" data-a="cellOk">Limpar</button></div>`);
   $("cinp").select();
 };
-const cellApply = t => { setCellDraft(rEd.rid, rEd.d, t); closeModal(); renderRoutine(); };
+const cellApply = t => { setCellDraft(rEd.rid, rEd.d, t, rEd.dk); closeModal(); renderRoutine(); };
 actions.cellSave = () => cellApply($("cinp").value.trim());
 actions.cellClr = () => { $("cact").hidden = true; $("cconf").hidden = false; };
 actions.cellNo = () => { $("cconf").hidden = true; $("cact").hidden = false; };

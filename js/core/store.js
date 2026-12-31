@@ -36,7 +36,7 @@ const seedBooks = () => { let n = 0; return Object.entries(SEED).flatMap(([cat, 
 const defaultPauses = () => [{ id: "p-inicio", from: "2000-01-01", to: "2026-12-31", label: "Antes do início" }, { id: "p-recesso", from: "2027-01-01", to: "2027-01-03", label: "Recesso" }];
 const defaults = () => ({
   version: 2,
-  routine: { rows: defaultRows(), checks: {}, pauses: defaultPauses() },
+  routine: { rows: defaultRows(), checks: {}, pauses: defaultPauses(), over: {} },
   habits: [],            // {id,name,freq:{type:"daily"|"days"|"weekly",days:[0-6],perWeek:n},rowId|null,created:"AAAA-MM-DD"}
   habitLog: {},          // "AAAA-MM-DD|habitId": true   (só hábitos sem vínculo com a Rotina)
   goals: [],             // metas da semana: {id,title,week:"segunda ISO",target:n,unit:"vezes",step:n,value:n,doneAt}  (máx. 3 por semana)
@@ -66,7 +66,9 @@ function sanitize(raw) {
   else if (R.checks && typeof R.checks === "object") Object.keys(R.checks).forEach(k => { if (R.checks[k]) checks[k] = true; });
   const pauses = Array.isArray(R.pauses) ? R.pauses.filter(p => p && isStr(p.id) && isDate(p.from) && isDate(p.to) && p.from <= p.to).slice(0, 40)
     .map(p => ({ id: p.id, from: p.from, to: p.to, label: isStr(p.label) && p.label.trim() ? p.label.trim().slice(0, 30) : "Pausa" })) : d.routine.pauses;
-  const rout = { rows: rows.length ? rows : d.routine.rows, checks, pauses };
+  /* atividades de dias específicos (valem só nos dias em pausa, que não seguem o modelo semanal) */
+  const over = {}; if (R.over && typeof R.over === "object") Object.keys(R.over).slice(0, 400).forEach(k => { const v = R.over[k]; if (!isDate(k) || !v || typeof v !== "object") return; const m = {}; Object.keys(v).forEach(id => { if (isStr(v[id]) && v[id].trim()) m[id] = v[id].trim().slice(0, 40); }); if (Object.keys(m).length) over[k] = m; });
+  const rout = { rows: rows.length ? rows : d.routine.rows, checks, pauses, over };
   const habits = (Array.isArray(o.habits) ? o.habits : []).filter(h => h && isStr(h.id) && isStr(h.name) && h.name.trim()).map(h => {
     const t = ["daily", "days", "weekly"].includes(h.freq?.type) ? h.freq.type : "daily";
     const days = Array.isArray(h.freq?.days) ? [...new Set(h.freq.days.map(Number).filter(x => x >= 0 && x <= 6))].sort() : [];

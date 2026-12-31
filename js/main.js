@@ -1,7 +1,7 @@
 /* Inicialização, navegação por hash, cabeçalho e re-renderização. Carregado por último. */
 const PAGES = [
   { id: "visao-geral", label: "Visão Geral", short: "Visão", icon: "home" }, { id: "rotina-semanal", label: "Rotina Semanal", short: "Rotina", icon: "cal" },
-  { id: "habilidades", label: "Habilidades", short: "Skills", icon: "spark" }, { id: "biblioteca", label: "Biblioteca", short: "Livros", icon: "lib" },
+  { id: "habilidades", label: "Habilidades", short: "Skills", icon: "medal" }, { id: "biblioteca", label: "Biblioteca", short: "Livros", icon: "lib" },
   { id: "lembretes", label: "Lembretes", short: "Tarefas", icon: "tasks" }, { id: "treinos", label: "Treinos", short: "Treinos", icon: "dumbbell" }, { id: "progresso", label: "Meu Progresso", short: "Progresso", icon: "chart" }
 ];
 const RENDER = { "visao-geral": renderOverview, "rotina-semanal": renderRoutine, habilidades: renderSkills, biblioteca: renderLib, lembretes: renderRem, treinos: renderWorkouts, progresso: renderProgress };
@@ -36,7 +36,7 @@ function route() {
 subscribe(src => {
   if (src === "storage-error") { toast("Não foi possível salvar neste navegador. Exporte um backup (clique na foto).", true); return; }
   if (src === "external" && !isDirty()) cancelDraft();
-  renderCurrent(); $("bell").classList.toggle("on", state.reminders.some(r => !r.done && dueRank(r) <= 1));
+  renderCurrent();
 });
 addEventListener("hashchange", () => { route(); scrollTo(0, 0); });
 setInterval(() => { if (!modalOpen() && !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName)) renderCurrent(); }, 60000);
@@ -74,7 +74,7 @@ function initPwa() {
 }
 
 (function init() {
-  $("capture-ic").innerHTML = ic("plus"); $("bell-ic").innerHTML = ic("bell");
+
   load(); applyAvatar(); renderNav(); route(); initPwa(); syncInit();
   if (meta.loadNote) toast(meta.loadNote, true);
   else if (meta.migrated) toast("Dados da versão anterior importados. Os originais não foram alterados.");
