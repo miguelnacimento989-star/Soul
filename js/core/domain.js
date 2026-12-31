@@ -11,7 +11,9 @@ const canon = r => JSON.stringify({ rows: r.rows, checks: Object.keys(r.checks).
 const isDirty = () => !!draft.v && canon(draft.v) !== canon(state.routine);
 const beginDraft = () => { if (!draft.v) draft.v = clone(state.routine); };
 const cancelDraft = () => { draft.v = null; };
-function saveDraft() { if (!draft.v) return; const d = draft.v; draft.v = null; return commit(s => { s.routine = clone(d); }); }
+function saveDraft() { if (!draft.v) return; const d = draft.v; draft.v = null; return commit(s => { s.routine = { ...clone(d), pauses: s.routine.pauses || [] }; }); }
+/* Pausas da rotina: dentro de um período a lista do dia fica vazia (nada planejado, nada atrasado). */
+const pausedOn = date => { const k = iso(date); return (state.routine.pauses || []).find(p => k >= p.from && k <= p.to) || null; };
 function setCellDraft(rowId, di, text) {
   beginDraft(); const r = draft.v.rows.find(x => x.id === rowId); if (!r) return; r.cells[di] = text;
   if (!text) Object.keys(draft.v.checks).forEach(k => { const [dt, rr] = k.split("|"); if (rr === rowId && (pd(dt).getDay() + 6) % 7 === di) delete draft.v.checks[k]; });
@@ -27,7 +29,7 @@ const isChecked = (dateIso, rowId) => !!state.routine.checks[`${dateIso}|${rowId
 const isNight = r => mins(r.time.split(" – ")[0]) < 300; // linhas que começam antes das 05:00 (ex.: Dormir 00:00)
 function planFor(date, at = now(), src = state.routine) {
   const di = dow(date), key = iso(date), tk = iso(at), nm = at.getHours() * 60 + at.getMinutes();
-  const list = src.rows.filter(r => r.cells[di]).map(r => {
+  const list = pausedOn(date) ? [] : src.rows.filter(r => r.cells[di]).map(r => {
     const [s, e] = r.time.split(" – "), night = isNight(r);
     return { id: r.id, name: r.cells[di], time: s, end: e, s: mins(s), e: mins(e), night, done: !!src.checks[`${key}|${r.id}`], date: key };
   }).sort((a, b) => a.s - b.s);
@@ -59,6 +61,7 @@ function weekCompare(ws, at = now()) {
 /* =====================  HÁBITOS  ===================== */
 const habitRow = h => (h.rowId ? state.routine.rows.find(r => r.id === h.rowId) : null);
 function habitScheduled(h, d) {
+  if (pausedOn(d)) return false;
   if (h.rowId) { const r = habitRow(h); return !!r && !!r.cells[dow(d)]; }
   if (h.freq.type === "days") return h.freq.days.includes(dow(d));
   return true; // daily e weekly: qualquer dia pode ser feito

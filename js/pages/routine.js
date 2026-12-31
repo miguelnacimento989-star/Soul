@@ -5,9 +5,10 @@ let rWs = weekStart(now()), rCal = { y: now().getFullYear(), m: now().getMonth()
 
 function renderRoutine() {
   const at = now(), tk = iso(at), R = view(), days = DAYS.map((_, i) => addDays(rWs, i)), dirty = isDirty();
-  const sel = rDay >= 0 ? rDay : Math.max(0, days.findIndex(d => iso(d) === tk));
+  const pz = days.map(d => pausedOn(d)), sel = rDay >= 0 ? rDay : Math.max(0, days.findIndex(d => iso(d) === tk));
   const body = R.rows.map(r => `<tr><th class="hr" scope="row">${esc(r.time)}</th>${days.map((d, i) => {
     const t = r.cells[i], k = iso(d), tdy = k === tk ? " tdy" : "";
+    if (pz[i]) return `<td class="c off${tdy}"></td>`;
     if (!t) return `<td class="c e${tdy}"><button class="ct" data-a="cellEdit" data-id="${r.id}|${i}" aria-label="Adicionar atividade: ${DAYS[i]}, ${esc(r.time)}">${ic("plus")}</button></td>`;
     const done = !!R.checks[`${k}|${r.id}`], late = !done && k < tk;
     return `<td class="c ${done ? "dn" : late ? "lt" : ""}${tdy}"><div class="ci"><label class="ck"><input type="checkbox" data-c="rtChk" data-k="${r.id}|${i}" ${done ? "checked" : ""} aria-label="Concluída: ${esc(t)}, ${DAYS[i]}"></label><button class="ct" data-a="cellEdit" data-id="${r.id}|${i}">${esc(t).replace(/\//g, "/<wbr>")}</button></div></td>`;
@@ -17,8 +18,8 @@ function renderRoutine() {
   $("p-rotina-semanal").innerHTML = `<div class="rl"><div class="rcol">
     <div class="card rbar"><div class="wk2"><div><small>Semana selecionada</small><b>${range}</b></div>${dirty ? `<span class="pill am"><i></i>Alterações pendentes</span>` : ""}</div>
       <div class="ba"><button class="btn gh sm" data-a="rtCancel" ${dirty ? "" : "disabled"}>Cancelar</button><button class="btn pr sm" data-a="rtSave" ${dirty ? "" : "disabled"}>Salvar alterações</button></div></div>
-    <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div><div class="sw"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
-    <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${sideHtml(at, R)}</aside></div>`;
+    <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div>${pz[sel] ? `<div class="rpz"><b>${esc(pz[sel].label)}</b><span>Sem atividades neste dia. Para mudar, edite as pausas.</span></div>` : ""}<div class="sw${pz[sel] ? " pzd" : ""}"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b>${pz[i] ? "<i class=\"pz\">pausa</i>" : ""}</th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
+    <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${pausesHtml()}${sideHtml(at, R)}</aside></div>`;
   $("nav-rotina-semanal")?.toggleAttribute("data-pend", dirty);
   if (renderRoutine.f) { document.querySelector(`[data-k="${renderRoutine.f}"]`)?.focus(); renderRoutine.f = null; }
 }
@@ -36,6 +37,27 @@ function sideHtml(at, R) {
   return `<div class="card"><h2>Resumo da semana ${ic("check")}</h2><div class="sg"><div><b class="num">${wk.planned}</b><span>Planejadas</span></div><div><b class="num">${wk.done}</b><span>Concluídas</span></div><div><b class="num">${wk.overdue}</b><span>Pendentes</span></div><div><b class="num">${pc(wk.done, wk.planned)}%</b><span>Conclusão</span></div></div>${bar(pc(wk.done, wk.planned))}</div>
     <div class="card"><h2>Resumo de ${monthName(rCal.y, rCal.m)} ${ic("cal")}</h2><div class="sl"><span>Planejadas</span><b class="num">${mo.planned}</b></div><div class="sl"><span>Concluídas</span><b class="num">${mo.done}</b></div><div class="sl"><span>Semana</span><b>${weekRange(rWs)}</b></div><div class="sl"><span>Progresso do mês</span><b class="num">${pc(mo.done, mo.planned)}%</b></div>${bar(pc(mo.done, mo.planned))}</div>`;
 }
+const fmtPz = p => { const a = pd(p.from), b = pd(p.to), f = d => d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", ""); return p.from < "2001-01-01" ? `até ${f(b)} de ${b.getFullYear()}` : p.from === p.to ? `${f(a)} de ${a.getFullYear()}` : `${f(a)} – ${f(b)} de ${b.getFullYear()}`; };
+function pausesHtml() {
+  const ps = (state.routine.pauses || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
+  return `<div class="card"><h2>Pausas da rotina ${ic("cal")}</h2><p class="hint" style="margin:6px 0 10px">Nos dias em pausa não há atividades planejadas, atrasadas nem cobradas.</p>
+    ${ps.length ? ps.map(p => `<div class="sl pzr"><span><b>${esc(p.label)}</b><br><small class="muted">${fmtPz(p)}</small></span><button class="x sm" data-a="pzDel" data-id="${p.id}" aria-label="Remover pausa ${esc(p.label)}">${ic("close")}</button></div>`).join("") : `<div class="muted small">Nenhuma pausa definida.</div>`}
+    <button class="btn sm" style="margin-top:12px;width:100%" data-a="pzNew">${ic("plus")} Adicionar pausa</button></div>`;
+}
+actions.pzNew = () => {
+  const t = iso(now());
+  openModal(mh("Nova pausa", "Período sem atividades na rotina") + `<label class="lb">Nome<input class="inp" id="pz-l" maxlength="30" value="Recesso"></label>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="lb">De<input class="inp" id="pz-a" type="date" value="${t}"></label><label class="lb">Até<input class="inp" id="pz-b" type="date" value="${t}"></label></div>
+    <div class="err" id="pz-e" role="alert"></div><div class="acts"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="pzSave">Salvar</button></div>`);
+};
+actions.pzSave = () => {
+  const a = $("pz-a").value, b = $("pz-b").value, l = $("pz-l").value.trim() || "Pausa";
+  if (!a || !b) { $("pz-e").textContent = "Escolha as duas datas."; return; }
+  if (a > b) { $("pz-e").textContent = "A data final precisa ser igual ou depois da inicial."; return; }
+  commit(s => { s.routine.pauses = [...(s.routine.pauses || []), { id: uid("p"), from: a, to: b, label: l.slice(0, 30) }]; });
+  closeModal(); toast("Pausa adicionada");
+};
+actions.pzDel = el => { commit(s => { s.routine.pauses = (s.routine.pauses || []).filter(p => p.id !== el.dataset.id); }); toast("Pausa removida"); };
 actions.rtWeek = el => { rWs = pd(el.dataset.id); rDay = -1; renderRoutine(); };
 actions.rtDay = el => { rDay = +el.dataset.i; renderRoutine(); };
 actions.rtMonth = el => { rCal.m += +el.dataset.d; if (rCal.m < 0) { rCal.m = 11; rCal.y--; } if (rCal.m > 11) { rCal.m = 0; rCal.y++; } renderRoutine(); };

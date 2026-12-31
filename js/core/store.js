@@ -32,9 +32,11 @@ const SEED = {
 };
 const seedBooks = () => { let n = 0; return Object.entries(SEED).flatMap(([cat, l]) => l.map(([title, status]) => ({ id: "b" + (++n), title, cat, desc: "", status, page: null, total: null, finished: null }))); };
 
+/* Períodos em que a rotina fica em pausa (sem atividades): antes do início do uso e recesso de 1 a 3 de janeiro de 2027. Editável na aba Rotina. */
+const defaultPauses = () => [{ id: "p-inicio", from: "2000-01-01", to: "2026-12-31", label: "Antes do início" }, { id: "p-recesso", from: "2027-01-01", to: "2027-01-03", label: "Recesso" }];
 const defaults = () => ({
   version: 2,
-  routine: { rows: defaultRows(), checks: {} },
+  routine: { rows: defaultRows(), checks: {}, pauses: defaultPauses() },
   habits: [],            // {id,name,freq:{type:"daily"|"days"|"weekly",days:[0-6],perWeek:n},rowId|null,created:"AAAA-MM-DD"}
   habitLog: {},          // "AAAA-MM-DD|habitId": true   (só hábitos sem vínculo com a Rotina)
   goals: [],             // metas da semana: {id,title,week:"segunda ISO",target:n,unit:"vezes",step:n,value:n,doneAt}  (máx. 3 por semana)
@@ -62,7 +64,9 @@ function sanitize(raw) {
   const checks = {};
   if (Array.isArray(R.checks)) R.checks.forEach(k => { if (isStr(k)) checks[k] = true; });
   else if (R.checks && typeof R.checks === "object") Object.keys(R.checks).forEach(k => { if (R.checks[k]) checks[k] = true; });
-  const rout = { rows: rows.length ? rows : d.routine.rows, checks };
+  const pauses = Array.isArray(R.pauses) ? R.pauses.filter(p => p && isStr(p.id) && isDate(p.from) && isDate(p.to) && p.from <= p.to).slice(0, 40)
+    .map(p => ({ id: p.id, from: p.from, to: p.to, label: isStr(p.label) && p.label.trim() ? p.label.trim().slice(0, 30) : "Pausa" })) : d.routine.pauses;
+  const rout = { rows: rows.length ? rows : d.routine.rows, checks, pauses };
   const habits = (Array.isArray(o.habits) ? o.habits : []).filter(h => h && isStr(h.id) && isStr(h.name) && h.name.trim()).map(h => {
     const t = ["daily", "days", "weekly"].includes(h.freq?.type) ? h.freq.type : "daily";
     const days = Array.isArray(h.freq?.days) ? [...new Set(h.freq.days.map(Number).filter(x => x >= 0 && x <= 6))].sort() : [];

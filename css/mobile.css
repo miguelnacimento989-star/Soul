@@ -43,3 +43,4 @@ button,a,label,select,[data-a],[role=button]{touch-action:manipulation}
 .sht[data-d="5"] :is(th,td):not(:first-child):not(:nth-child(7)){display:none}
 .sht[data-d="6"] :is(th,td):not(:first-child):not(:nth-child(8)){display:none}
 }
+@media(max-width:760px){.rpz{display:block}.sw.pzd{display:none}}
