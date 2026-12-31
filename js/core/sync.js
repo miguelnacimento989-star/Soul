@@ -62,7 +62,7 @@ const blocked = () => (modalOpen() && $("md").dataset.sync !== "1") || /INPUT|TE
 const later = () => setTimeout(() => syncNow("later"), 8000);
 function markOk(updatedAt, v0) {
   syn = { baseAt: updatedAt, dirty: v0 !== ver, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
-  setSync("ok"); if (syn.dirty) schedulePush();
+  setSync("ok"); if (syn.dirty) schedulePush(); filesSoon();
 }
 function applyRemote(rem) {
   if (!syncPristine(state)) snapshotBackup("pre-sync");
@@ -84,7 +84,7 @@ async function syncNow(reason = "auto") {
     const v0 = ver, light = await getRemote(false);
     if (light && syn.baseAt && light.updated_at === syn.baseAt) {
       if (syn.dirty) { if (!(await pushLocal(syn.baseAt, v0))) await decide(await getRemote(true), v0); }
-      else setSync("ok");
+      else { setSync("ok"); filesSoon(); }
     } else await decide(light ? await getRemote(true) : null, v0);
   } catch (e) { syncFail(e); }
   finally { busy = false; if (again) { again = false; schedulePush(); } }
@@ -168,7 +168,7 @@ actions.syOut = () => { $("sy-o").hidden = true; $("sy-oc").hidden = false; };
 actions.syOutNo = () => { $("sy-oc").hidden = true; $("sy-o").hidden = false; };
 actions.syOutYes = () => {
   try { if (auth) sbFetch("/auth/v1/logout", { method: "POST" }, false).catch(() => {}); } catch {}
-  auth = null; pending = null; localStorage.removeItem(AUTH_K); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn); clearTimeout(pushT);
+  auth = null; pending = null; localStorage.removeItem(AUTH_K); localStorage.removeItem("soul.cvknown"); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn); clearTimeout(pushT);
   setSync("off"); closeModal(); toast("Você saiu. Os dados continuam neste aparelho.");
 };
 actions.syHist = async () => {
@@ -185,6 +185,85 @@ actions.syRestore = async el => {
     snapshotBackup("pre-restore"); replaceState(a[0].data); closeModal(); toast("Versão restaurada. A atual ficou guardada nas cópias.");
   } catch { el.disabled = false; toast("Não consegui restaurar essa versão.", true); }
 };
+
+/* ---------- arquivos: capas e foto de perfil (pasta privada "soul-files/<id do usuário>/") ----------
+   Local primeiro: o arquivo é gravado no aparelho e só depois entra na fila (soul.cvq). Só sai da fila quando o envio dá certo. */
+const SF = "/storage/v1/object/soul-files/", SFA = "/storage/v1/object/authenticated/soul-files/";
+let fbusy = false, fagain = false, ft = null;
+const qGet = () => jget("soul.cvq", { up: [], del: [] });
+const qDrop = (k, id) => { const q = qGet(); q[k] = (q[k] || []).filter(x => x !== id); jset("soul.cvq", q); };
+const known = () => new Set(jget("soul.cvknown", []));
+const setKnown = st => jset("soul.cvknown", [...st]);
+const okId = id => /^[\w-]+$/.test(id);
+const sfOk = async r => { if (!r.ok) throw new HttpErr(r.status, await r.text().catch(() => "")); return r; };
+async function sfList(prefix) { return must(await sbFetch("/storage/v1/object/list/soul-files", { method: "POST", body: JSON.stringify({ prefix, limit: 1000, offset: 0 }) })); }
+const filesSoon = () => { if (!auth || !cloudOn()) return; clearTimeout(ft); ft = setTimeout(filesSync, 1200); };
+addEventListener("soul-files", filesSoon);
+async function filesSync() {
+  if (!auth || !cloudOn() || (syncSt !== "ok" && syncSt !== "busy")) return;
+  if (fbusy) { fagain = true; return; }
+  fbusy = true; let changed = false;
+  try {
+    const base = auth.uid + "/", kn = known();
+    const remote = new Map((await sfList(base + "covers")).filter(x => x.id && okId(x.name)).map(x => [x.name, x]));
+    const av = (await sfList(auth.uid)).find(x => x.name === "avatar.jpg");
+    let q = qGet();
+    for (const id of [...q.del]) {   // apagar na nuvem
+      if (id === "@avatar") { qDrop("del", id); continue; }
+      if (okId(id)) await sfOk(await sbFetch(SF + base + "covers/" + id, { method: "DELETE" }));
+      kn.delete(id); remote.delete(id); qDrop("del", id);
+    }
+    const books = new Set((state.library?.books || []).map(b => b.id));
+    q = qGet();
+    for (const id of [...q.up]) {    // enviar o que mudou aqui
+      if (id === "@avatar") continue;
+      if (!okId(id)) { qDrop("up", id); continue; }
+      const blob = await coverBlob(id); if (!blob) { qDrop("up", id); continue; }
+      await sfOk(await sbFetch(SF + base + "covers/" + id, { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg", "x-upsert": "true" }, body: blob }));
+      kn.add(id); remote.set(id, { name: id }); qDrop("up", id);
+    }
+    q = qGet(); const queued = new Set([...q.up, ...q.del]);
+    for (const id of Object.keys(coverUrls)) {   // conferir diferenças
+      if (remote.has(id) || queued.has(id) || !okId(id) || !books.has(id)) continue;
+      if (kn.has(id)) { await coverDelete(id, true); kn.delete(id); changed = true; continue; }   // foi apagada em outro aparelho
+      const blob = await coverBlob(id); if (!blob) continue;
+      await sfOk(await sbFetch(SF + base + "covers/" + id, { method: "POST", headers: { "Content-Type": blob.type || "image/jpeg", "x-upsert": "true" }, body: blob }));
+      kn.add(id);
+    }
+    for (const id of remote.keys()) {
+      if (coverUrls[id] || queued.has(id) || !books.has(id)) continue;
+      const r = await sfOk(await sbFetch(SFA + base + "covers/" + id)); const b = await r.blob();
+      if (b.size && await coverSave(id, b, true)) { kn.add(id); changed = true; }
+    }
+    setKnown(kn);
+    /* foto de perfil: a mais recente vence */
+    const at = localStorage.getItem("soul.avatar.at"), local = localStorage.getItem("soul.avatar"); q = qGet();
+    if (q.up.includes("@avatar") && local) {
+      const blob = await (await fetch(local)).blob();
+      await sfOk(await sbFetch(SF + base + "avatar.jpg", { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "true" }, body: blob }));
+      qDrop("up", "@avatar");
+      const a2 = (await sfList(auth.uid)).find(x => x.name === "avatar.jpg"); if (a2?.updated_at) localStorage.setItem("soul.avatar.at", a2.updated_at);
+    } else if (av && (!local || !at || new Date(av.updated_at) > new Date(at))) {
+      const b = await (await sfOk(await sbFetch(SFA + base + "avatar.jpg"))).blob();
+      const url = await new Promise(res => { const f = new FileReader(); f.onload = () => res(f.result); f.readAsDataURL(b); });
+      if (b.size && String(url).startsWith("data:image")) { localStorage.setItem("soul.avatar", url); localStorage.setItem("soul.avatar.at", av.updated_at || new Date().toISOString()); applyAvatar(); }
+    } else if (!av && local && !at) {
+      const blob = await (await fetch(local)).blob();   // primeiro login: sobe a foto que já estava aqui
+      await sfOk(await sbFetch(SF + base + "avatar.jpg", { method: "POST", headers: { "Content-Type": "image/jpeg", "x-upsert": "true" }, body: blob }));
+      const a2 = (await sfList(auth.uid)).find(x => x.name === "avatar.jpg"); if (a2?.updated_at) localStorage.setItem("soul.avatar.at", a2.updated_at);
+    }
+    if (changed) emit("cloud");
+  } catch (e) {
+    if (e instanceof HttpErr && /bucket not found/i.test(e.body)) setSync("err", "A pasta de arquivos ainda não existe na nuvem. Rode o final do supabase-setup.sql.");
+    else if (!(e instanceof TypeError)) console.error(e);
+    if (!(e instanceof TypeError) && !(e instanceof HttpErr && /bucket not found/i.test(e.body))) setSync("ok", "Dados sincronizados, mas alguns arquivos ainda não subiram. Vou tentar de novo.");
+    ft = setTimeout(filesSync, 60000);
+  } finally { fbusy = false; if (fagain) { fagain = false; filesSoon(); } }
+}
+async function coverBlob(id) {
+  if (!coverUrls[id]) return null;
+  try { return await (await fetch(coverUrls[id])).blob(); } catch { return null; }
+}
 
 /* ---------- início ---------- */
 function syncInit() {

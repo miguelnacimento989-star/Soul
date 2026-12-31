@@ -50,7 +50,7 @@ changes.avatarFile = async el => {
     const img = new Image(); img.src = URL.createObjectURL(f); await img.decode();
     const s = Math.min(img.width, img.height), c = document.createElement("canvas"); c.width = c.height = 256;
     c.getContext("2d").drawImage(img, (img.width - s) / 2, (img.height - s) / 2, s, s, 0, 0, 256, 256); URL.revokeObjectURL(img.src);
-    localStorage.setItem("soul.avatar", c.toDataURL("image/jpeg", .85)); applyAvatar(); toast("Foto atualizada neste aparelho");
+    localStorage.setItem("soul.avatar", c.toDataURL("image/jpeg", .85)); cvQueue("up", "@avatar"); applyAvatar(); toast(localStorage.getItem("soul.auth") ? "Foto atualizada" : "Foto atualizada neste aparelho");
   } catch { toast("Não consegui usar essa imagem. Tente um JPG ou PNG.", true); }
 };
 

@@ -17,14 +17,22 @@ async function idbEach(name, store, fn) { // percorre tudo; devolve false se nã
 }
 const idbDelBoth = (kind, id) => Promise.all(DB[kind].map(n => idbRun(n, STORE[kind], "readwrite", s => s.delete(id)).catch(() => {})));
 
-async function coverSave(id, blob) {
+/* Fila de arquivos para a nuvem (lida por sync.js): "up" = precisa enviar, "del" = precisa apagar lá. Só guarda ids, nunca o arquivo. */
+function cvQueue(kind, id) {
+  try {
+    const q = JSON.parse(localStorage.getItem("soul.cvq")) || { up: [], del: [] }, a = kind === "up" ? "up" : "del", b = a === "up" ? "del" : "up";
+    q[b] = (q[b] || []).filter(x => x !== id); q[a] = q[a] || []; if (!q[a].includes(id)) q[a].push(id);
+    localStorage.setItem("soul.cvq", JSON.stringify(q)); window.dispatchEvent(new Event("soul-files"));
+  } catch {}
+}
+async function coverSave(id, blob, quiet = false) {
   if (coverUrls[id]) URL.revokeObjectURL(coverUrls[id]);
   coverUrls[id] = URL.createObjectURL(blob);
-  try { await idbRun(DB.cover[0], "covers", "readwrite", s => s.put(blob, id)); coverStatus.ok = true; return true; } catch { coverStatus.ok = false; return false; } // quem chama avisa o usuário
+  try { await idbRun(DB.cover[0], "covers", "readwrite", s => s.put(blob, id)); coverStatus.ok = true; if (!quiet) cvQueue("up", id); return true; } catch { coverStatus.ok = false; return false; } // quem chama avisa o usuário
 }
-async function coverDelete(id) {
+async function coverDelete(id, quiet = false) {
   if (coverUrls[id]) URL.revokeObjectURL(coverUrls[id]); delete coverUrls[id];
-  await idbDelBoth("cover", id);
+  await idbDelBoth("cover", id); if (!quiet) cvQueue("del", id);
 }
 async function coverLoad() {
   await idbEach(DB.cover[1], "covers", (k, v) => { coverUrls[k] = URL.createObjectURL(v); });
