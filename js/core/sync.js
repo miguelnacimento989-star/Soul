@@ -79,7 +79,7 @@ async function pushLocal(base, v0) {
   return false;
 }
 async function syncNow(reason = "auto") {
-  if (!auth || !cloudOn()) return;
+  if (!auth || !cloudOn() || meta.demo) return;
   if (syncSt === "conflict" && pending) return;   // aguardando a escolha do usuário
   if (busy) { again = true; return; }
   busy = true; clearTimeout(pushT); if (syncSt !== "conflict") setSync("busy");
@@ -118,7 +118,7 @@ function schedulePush() { if (!auth || !cloudOn()) return; clearTimeout(pushT); 
 
 /* alterações locais marcam "não enviado"; importar também conta como alteração do usuário */
 subscribe(src => {
-  if (!auth || !cloudOn() || ["cloud", "storage-error", "external"].includes(src)) return;
+  if (!auth || !cloudOn() || meta.demo || ["cloud", "storage-error", "external", "demo"].includes(src)) return;
   ver++; syn.dirty = true; jset(SYNC_K, syn); if (!busy && syncSt !== "conflict") setSync(navigator.onLine ? "busy" : "offline"); schedulePush();
 });
 
@@ -204,7 +204,7 @@ async function sfList(prefix) { return must(await sbFetch("/storage/v1/object/li
 const filesSoon = () => { if (!auth || !cloudOn()) return; clearTimeout(ft); ft = setTimeout(filesSync, 1200); };
 addEventListener("soul-files", filesSoon);
 async function filesSync() {
-  if (!auth || !cloudOn() || (syncSt !== "ok" && syncSt !== "busy")) return;
+  if (!auth || !cloudOn() || meta.demo || (syncSt !== "ok" && syncSt !== "busy")) return;
   if (fbusy) { fagain = true; return; }
   fbusy = true; let changed = false;
   try {
@@ -286,6 +286,7 @@ async function gateLogin() {
   } catch { err.textContent = "Sem conexão com a internet."; go.disabled = false; go.textContent = "Entrar"; }
 }
 actions.gateEye = () => { const p = $("g-p"), show = p.type === "password"; p.type = show ? "text" : "password"; $("g-eye").innerHTML = ic(show ? "eyeoff" : "eye"); $("g-eye").setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); };
+actions.gateDemo = () => { gateHide(); demoEnter(); };
 actions.gateGuest = () => { localStorage.setItem("soul.guest", "1"); gateHide(); };
 $("g-f")?.addEventListener("submit", ev => { ev.preventDefault(); gateLogin(); });
 

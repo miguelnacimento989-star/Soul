@@ -34,10 +34,12 @@ try{if(!localStorage.getItem("soul.auth")&&!localStorage.getItem("soul.guest"))d
     <label class="g-l">Senha<span class="g-pw"><input class="inp" id="g-p" name="password" type="password" autocomplete="current-password" required><button type="button" class="g-eye" id="g-eye" data-a="gateEye" aria-label="Mostrar senha"></button></span></label>
     <div class="err" id="g-err" role="alert"></div>
     <button class="btn pr g-go" id="g-go" type="submit">Entrar</button>
+    <button class="g-demo" type="button" data-a="gateDemo">Ver uma demonstração com dados de exemplo</button>
     <button class="g-guest" type="button" data-a="gateGuest">Usar só neste aparelho, sem conta</button>
   </form>
   <p class="g-foot">Acesso privado · seus dados ficam protegidos na sua conta</p>
 </div>
+<div id="demo" hidden role="status"><span><b>Demonstração</b> · dados fictícios, nada é salvo</span><button type="button" data-a="demoOff">Sair</button></div>
 <div class="app">
   <nav class="rail" id="rail" aria-label="Navegação"></nav>
   <main>
@@ -73,6 +75,7 @@ try{if(!localStorage.getItem("soul.auth")&&!localStorage.getItem("soul.guest"))d
 <script src="js/pages/library.js"></script>
 <script src="js/pages/reminders.js"></script>
 <script src="js/pages/workouts.js"></script>
+<script src="js/core/demo.js"></script>
 <script src="js/pages/progress.js"></script>
 <script src="js/components/dialogs.js"></script>
 <script src="js/core/sync.js"></script>

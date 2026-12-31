@@ -126,6 +126,7 @@ const emit = src => subs.forEach(fn => { try { fn(src); } catch (e) { console.er
 const uid = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
 
 function persist() {
+  if (meta.demo) return true;   // modo demonstração: nada é gravado
   try { localStorage.setItem(KEY, JSON.stringify(state)); meta.storageError = false; return true; }
   catch (e) { meta.storageError = true; emit("storage-error"); return false; }
 }
@@ -160,7 +161,7 @@ function commit(fn, src = "local") { fn(state); markTouched(); const ok = persis
 function replaceState(raw) { state = sanitize(raw); markTouched(); const ok = persist(); emit("replace"); return ok; }
 
 /* Outra aba alterou os dados */
-addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { state = sanitize(JSON.parse(e.newValue)); emit("external"); } catch {} } });
+addEventListener("storage", e => { if (e.key === KEY && e.newValue && !meta.demo) { try { state = sanitize(JSON.parse(e.newValue)); emit("external"); } catch {} } });
 
 /* Cópia de segurança interna antes de importações (mantém as 3 últimas). */
 function snapshotBackup(tag = "manual") {

@@ -1,5 +1,5 @@
 /* Service worker do Soul. Muda VERSION a cada publicação: o navegador troca o cache e avisa o app ("Nova versão disponível"). */
-const VERSION = "2026-12-31.1417";
+const VERSION = "2026-12-31.1427";
 const CACHE = "soul-app-" + VERSION, FONTS = "soul-fonts";
 const CORE = [
   "./",
@@ -28,6 +28,7 @@ const CORE = [
   "js/pages/library.js",
   "js/pages/reminders.js",
   "js/pages/workouts.js",
+  "js/core/demo.js",
   "js/pages/progress.js",
   "js/components/dialogs.js",
   "js/core/sync.js",

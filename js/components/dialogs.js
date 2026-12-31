@@ -100,7 +100,7 @@ actions.openData = () => {
      <div class="small muted" id="dg" style="margin-top:10px">Verificando capas…</div>
      <div class="acts end" style="margin-top:12px"><button class="btn sm" data-a="avatarPick">Trocar foto de perfil</button><input type="file" id="av-file" accept="image/*" hidden data-c="avatarFile"></div>
      <div class="acts"><button class="btn pr" data-a="doExport">${ic("download")}Exportar backup</button><label class="btn" tabindex="0">${ic("upload")}Importar<input type="file" accept=".json,application/json" hidden data-c="doImport"></label></div>
-     <div class="demo-b"><div><b>Exemplos para visualizar</b><span class="small muted">${hasDemo() ? "Exemplos carregados. Seus dados reais não foram alterados." : "Metas, habilidades e lembretes de exemplo. Dá para remover depois."}</span></div><button class="btn sm" data-a="${hasDemo() ? "demoOff" : "demoOn"}">${hasDemo() ? "Remover exemplos" : "Carregar exemplos"}</button></div>
+     <div class="demo-b"><div><b>Demonstração</b><span class="small muted">6 meses de dados fictícios em todas as abas, para ver o Soul em uso. Nada é salvo e seus dados reais não mudam.</span></div><button class="btn sm" data-a="demoOn">Ver demonstração</button></div>${hasDemo() ? `<div class="demo-b"><div><b>Exemplos antigos encontrados</b><span class="small muted">Itens de exemplo que foram carregados nos seus dados.</span></div><button class="btn sm" data-a="demoClean">Remover exemplos</button></div>` : ""}
      <p class="hint">Os dados pertencem ao endereço onde o app está aberto. Abrir de outro endereço ou trocar de navegador mostra um Soul vazio — por isso, exporte um backup de vez em quando. Antes de importar, uma cópia interna do estado atual é guardada.</p><div id="imp-r"></div><div class="brand-f" aria-label="Soul: System, Organization, Unity, Life"><b>S</b>ystem · <b>O</b>rganization · <b>U</b>nity · <b>L</b>ife</div>`);
   fillDiag();
 };
@@ -137,19 +137,6 @@ actions.impYes = async () => {
   replaceState(s); closeModal(); toast("Dados importados");
 };
 
-/* ---------- Exemplos (só para visualizar; ids "demo-…" permitem remover sem tocar nos dados reais) ---------- */
+/* ---------- Exemplos antigos (ids "demo-…"): só a remoção sobrou; a demonstração agora é o modo em memória (core/demo.js) ---------- */
 const hasDemo = () => [...state.goals, ...state.skills, ...state.reminders].some(x => x.id.startsWith("demo-"));
-actions.demoOn = () => {
-  if (hasDemo()) return; const at = now(), ws = iso(weekStart(at)), d = n => iso(addDays(at, n));
-  const sk = (id, name, steps) => ({ id, name, created: iso(at), steps: steps.map(([t, done], i) => ({ id: `${id}-${i}`, title: t, done, doneAt: done ? iso(at) : null })) });
-  commit(s => {
-    const free = 3 - s.goals.filter(g => g.week === ws).length;
-    [["Fazer cardio ou exercício", 3, "vezes", 1, 1], ["Ler 30 páginas", 30, "páginas", 10, 10], ["Estudar", 3, "h", 0.5, 1.5]].slice(0, Math.max(0, free)).forEach(([title, target, unit, step, value], i) => s.goals.push({ id: "demo-g" + i, title, week: ws, target, unit, step, value, doneAt: null }));
-    s.skills.push(sk("demo-sk1", "Direção de moto", [["Frenagem de emergência", true], ["Curvas em baixa velocidade", true], ["Equilíbrio em baixa velocidade", false], ["Rodar na chuva", false], ["Garupa com segurança", false], ["Estrada em velocidade de cruzeiro", false]]));
-    s.skills.push(sk("demo-sk2", "Direção de carro", [["Baliza em vaga apertada", true], ["Ladeira com câmbio manual", false], ["Dirigir à noite", false], ["Estrada com ultrapassagens", false], ["Estacionar em ladeira", false]]));
-    [["Marcar dentista", d(1), "med", "Saúde", "task"], ["Pagar boleto do cartão", d(0), "high", "Pessoal", "task"], ["Renovar seguro da moto", d(5), "med", "Pessoal", "task"], ["App de receitas", null, "low", "Projetos", "idea"]]
-      .forEach(([title, due, prio, cat, kind], i) => s.reminders.push({ id: "demo-r" + i, title, desc: "", cat, prio, due, time: null, done: false, doneAt: null, kind, created: iso(at) }));
-  });
-  closeModal(); toast("Exemplos carregados");
-};
-actions.demoOff = () => { commit(s => { s.goals = s.goals.filter(x => !x.id.startsWith("demo-")); s.skills = s.skills.filter(x => !x.id.startsWith("demo-")); s.reminders = s.reminders.filter(x => !x.id.startsWith("demo-")); }); closeModal(); toast("Exemplos removidos"); };
+actions.demoClean = () => { commit(s => { s.goals = s.goals.filter(x => !x.id.startsWith("demo-")); s.skills = s.skills.filter(x => !x.id.startsWith("demo-")); s.reminders = s.reminders.filter(x => !x.id.startsWith("demo-")); }); closeModal(); toast("Exemplos removidos"); };
