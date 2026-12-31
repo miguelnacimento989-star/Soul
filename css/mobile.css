@@ -1,0 +1,45 @@
+/* ============ Celular: ajustes finos (iPhone/Android) ============ */
+html{-webkit-text-size-adjust:100%;text-size-adjust:100%;background:#050302;overscroll-behavior-y:none}
+body{min-height:100vh;min-height:100dvh;-webkit-tap-highlight-color:transparent}
+button,a,label,select,[data-a],[role=button]{touch-action:manipulation}
+.rdy{display:none}
+@media(max-width:760px){
+  /* iOS dá zoom automático em campos com fonte menor que 16px */
+  input:not([type=checkbox]):not([type=radio]):not([type=range]),select,textarea,.inp,textarea.inp{font-size:16px}
+  .app{padding-top:max(14px,env(safe-area-inset-top,0px))}
+  /* janelas: folha que sobe de baixo, respeita a barra do iPhone e não "vaza" rolagem para a página */
+  .md,.md.wide{width:100%;max-height:calc(100dvh - 24px);overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-bottom:calc(20px + env(safe-area-inset-bottom,0px))}
+  .ov{padding:12px 8px 0}
+  .acts{flex-wrap:wrap}.acts .btn{min-height:46px}
+  .x{width:40px;height:40px}
+  /* alvos de toque de pelo menos ~44px, sem mudar o desenho */
+  .tick,.cup,.x.sm,.ck{position:relative}
+  .tick::after,.cup::after,.x.sm::after,.ck::after{content:"";position:absolute;inset:-9px}
+  .tabs .tab,.tab{min-height:40px}
+  .btn.sm{min-height:40px}
+  .tr-ex{min-height:44px}
+  .more{min-height:40px;display:inline-flex;align-items:center}
+  .toast{max-width:calc(100vw - 28px)}
+  /* Rotina: um dia por vez, em vez de uma planilha com rolagem lateral */
+  .rdy{display:grid;grid-template-columns:repeat(7,1fr);gap:4px;margin:2px 0 10px}
+  .rdy button{display:flex;flex-direction:column;align-items:center;gap:1px;min-height:54px;padding:6px 0;border-radius:14px;border:1px solid var(--line);background:var(--s1);color:var(--mut);font:700 11px Manrope,system-ui,sans-serif;cursor:pointer}
+  .rdy button b{font-size:16px;color:var(--tx);font-weight:800}
+  .rdy button.td{border-color:var(--amb-b)}
+  .rdy button.on{background:var(--amb-s);border-color:var(--amb);color:var(--amb)}.rdy button.on b{color:var(--tx)}
+  .sht{min-width:0!important;width:100%;table-layout:fixed}
+  .sw{max-height:none!important;overflow:visible}
+  .sht thead{display:none}
+  .sht .hr,.sht thead th:first-child{width:84px!important;min-width:84px!important;font-size:12px;padding:0 6px}
+  .c{min-width:0!important;height:auto!important;min-height:54px}
+  .ci{padding:6px 10px;gap:12px}
+  .ct{font-size:14px!important;padding:8px 0}
+  .ck input{width:24px;height:24px;border-radius:8px}
+  .c.e .ct{color:var(--dim)}
+.sht[data-d="0"] :is(th,td):not(:first-child):not(:nth-child(2)){display:none}
+.sht[data-d="1"] :is(th,td):not(:first-child):not(:nth-child(3)){display:none}
+.sht[data-d="2"] :is(th,td):not(:first-child):not(:nth-child(4)){display:none}
+.sht[data-d="3"] :is(th,td):not(:first-child):not(:nth-child(5)){display:none}
+.sht[data-d="4"] :is(th,td):not(:first-child):not(:nth-child(6)){display:none}
+.sht[data-d="5"] :is(th,td):not(:first-child):not(:nth-child(7)){display:none}
+.sht[data-d="6"] :is(th,td):not(:first-child):not(:nth-child(8)){display:none}
+}

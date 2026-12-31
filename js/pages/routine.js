@@ -1,10 +1,11 @@
 /* Rotina Semanal — tabela de planilha (7 dias), calendário lateral, rascunho × salvo.
    Alterações de texto/checkbox ficam num rascunho até "Salvar alterações" (igual à versão original).
    Concluir pela Visão Geral grava direto no salvo e acompanha o rascunho (domain.setCheck). */
-let rWs = weekStart(now()), rCal = { y: now().getFullYear(), m: now().getMonth() }, rEd = null;
+let rWs = weekStart(now()), rCal = { y: now().getFullYear(), m: now().getMonth() }, rEd = null, rDay = -1;   // rDay: dia mostrado no celular (-1 = hoje, ou segunda)
 
 function renderRoutine() {
   const at = now(), tk = iso(at), R = view(), days = DAYS.map((_, i) => addDays(rWs, i)), dirty = isDirty();
+  const sel = rDay >= 0 ? rDay : Math.max(0, days.findIndex(d => iso(d) === tk));
   const body = R.rows.map(r => `<tr><th class="hr" scope="row">${esc(r.time)}</th>${days.map((d, i) => {
     const t = r.cells[i], k = iso(d), tdy = k === tk ? " tdy" : "";
     if (!t) return `<td class="c e${tdy}"><button class="ct" data-a="cellEdit" data-id="${r.id}|${i}" aria-label="Adicionar atividade: ${DAYS[i]}, ${esc(r.time)}">${ic("plus")}</button></td>`;
@@ -16,7 +17,7 @@ function renderRoutine() {
   $("p-rotina-semanal").innerHTML = `<div class="rl"><div class="rcol">
     <div class="card rbar"><div class="wk2"><div><small>Semana selecionada</small><b>${range}</b></div>${dirty ? `<span class="pill am"><i></i>Alterações pendentes</span>` : ""}</div>
       <div class="ba"><button class="btn gh sm" data-a="rtCancel" ${dirty ? "" : "disabled"}>Cancelar</button><button class="btn pr sm" data-a="rtSave" ${dirty ? "" : "disabled"}>Salvar alterações</button></div></div>
-    <div class="card" style="padding:10px"><div class="sw"><table class="sht"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
+    <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div><div class="sw"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
     <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${sideHtml(at, R)}</aside></div>`;
   $("nav-rotina-semanal")?.toggleAttribute("data-pend", dirty);
   if (renderRoutine.f) { document.querySelector(`[data-k="${renderRoutine.f}"]`)?.focus(); renderRoutine.f = null; }
@@ -35,7 +36,8 @@ function sideHtml(at, R) {
   return `<div class="card"><h2>Resumo da semana ${ic("check")}</h2><div class="sg"><div><b class="num">${wk.planned}</b><span>Planejadas</span></div><div><b class="num">${wk.done}</b><span>Concluídas</span></div><div><b class="num">${wk.overdue}</b><span>Pendentes</span></div><div><b class="num">${pc(wk.done, wk.planned)}%</b><span>Conclusão</span></div></div>${bar(pc(wk.done, wk.planned))}</div>
     <div class="card"><h2>Resumo de ${monthName(rCal.y, rCal.m)} ${ic("cal")}</h2><div class="sl"><span>Planejadas</span><b class="num">${mo.planned}</b></div><div class="sl"><span>Concluídas</span><b class="num">${mo.done}</b></div><div class="sl"><span>Semana</span><b>${weekRange(rWs)}</b></div><div class="sl"><span>Progresso do mês</span><b class="num">${pc(mo.done, mo.planned)}%</b></div>${bar(pc(mo.done, mo.planned))}</div>`;
 }
-actions.rtWeek = el => { rWs = pd(el.dataset.id); renderRoutine(); };
+actions.rtWeek = el => { rWs = pd(el.dataset.id); rDay = -1; renderRoutine(); };
+actions.rtDay = el => { rDay = +el.dataset.i; renderRoutine(); };
 actions.rtMonth = el => { rCal.m += +el.dataset.d; if (rCal.m < 0) { rCal.m = 11; rCal.y--; } if (rCal.m > 11) { rCal.m = 0; rCal.y++; } renderRoutine(); };
 changes.rtChk = el => { const [r, d] = el.dataset.k.split("|"); setDraftCheck(`${iso(addDays(rWs, +d))}|${r}`, el.checked); renderRoutine.f = el.dataset.k; renderRoutine(); };
 actions.rtSave = () => { if (saveDraft()) toast("Alterações salvas"); else toast("Não foi possível salvar neste navegador", true); };
