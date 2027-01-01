@@ -270,31 +270,31 @@ async function coverBlob(id) {
 }
 
 /* ---------- tela de acesso (aparelho novo) ---------- */
-const gateShow = () => { document.documentElement.classList.add("gate"); const e = $("g-e"); if (e) { e.value = ""; $("g-p").value = ""; $("g-err").textContent = ""; setTimeout(() => e.focus(), 60); } };
+const gateShow = () => { document.documentElement.classList.add("gate"); const e = $("gt-email"); if (e) { e.value = ""; $("gt-pass").value = ""; $("gt-err").textContent = ""; setTimeout(() => e.focus(), 60); } };
 const gateHide = () => document.documentElement.classList.remove("gate");
 async function gateLogin() {
-  const e = $("g-e").value.trim(), p = $("g-p").value, err = $("g-err"), go = $("g-go");
+  const e = $("gt-email").value.trim(), p = $("gt-pass").value, err = $("gt-err"), go = $("gt-go");
   if (!e || !p) { err.textContent = "Informe o e-mail e a senha."; return; }
   go.disabled = true; go.textContent = "Entrando…"; err.textContent = "";
   try {
     const r = await fetch(`${CLOUD.url}/auth/v1/token?grant_type=password`, { method: "POST", headers: { apikey: CLOUD.key, "Content-Type": "application/json" }, body: JSON.stringify({ email: e, password: p }) });
     if (!r.ok) { err.textContent = r.status === 400 ? "E-mail ou senha incorretos." : "Não foi possível entrar (" + r.status + ")."; go.disabled = false; go.textContent = "Entrar"; return; }
     saveAuth(await r.json()); localStorage.removeItem("soul.guest"); syn = { baseAt: null, dirty: false, lastOk: null }; jset(SYNC_K, syn);
-    $("g-p").value = ""; go.textContent = "Carregando seus dados…";
+    $("gt-pass").value = ""; go.textContent = "Carregando seus dados…";
     await Promise.race([syncNow("login"), new Promise(res => setTimeout(res, 15000))]);   // abre já com os dados da nuvem; se demorar, entra mesmo assim
     gateHide(); go.disabled = false; go.textContent = "Entrar";
   } catch { err.textContent = "Sem conexão com a internet."; go.disabled = false; go.textContent = "Entrar"; }
 }
-actions.gateEye = () => { const p = $("g-p"), show = p.type === "password"; p.type = show ? "text" : "password"; $("g-eye").innerHTML = ic(show ? "eyeoff" : "eye"); $("g-eye").setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); };
+actions.gateEye = () => { const p = $("gt-pass"), show = p.type === "password"; p.type = show ? "text" : "password"; $("gt-eye").innerHTML = ic(show ? "eyeoff" : "eye"); $("gt-eye").setAttribute("aria-label", show ? "Ocultar senha" : "Mostrar senha"); };
 actions.gateDemo = () => { gateHide(); demoEnter(); };
 actions.gateGuest = () => { localStorage.setItem("soul.guest", "1"); gateHide(); };
-$("g-f")?.addEventListener("submit", ev => { ev.preventDefault(); gateLogin(); });
+$("gt-form")?.addEventListener("submit", ev => { ev.preventDefault(); gateLogin(); });
 
 /* ---------- início ---------- */
 function syncInit() {
   const b = $("sync-b"); if (!cloudOn()) { gateHide(); if (b) b.hidden = true; return; }
-  $("g-logo").innerHTML = LOGO.replace(/sgt/g, "sgt-g");   // id único: ids repetidos quebravam o gradiente do logo do menu $("g-eye").innerHTML = ic("eye");
-  if (document.documentElement.classList.contains("gate")) setTimeout(() => $("g-e")?.focus(), 80);
+  $("gt-logo").innerHTML = LOGO.replace(/sgt/g, "sgt-g");   // id único: ids repetidos quebravam o gradiente do logo do menu $("gt-eye").innerHTML = ic("eye");
+  if (document.documentElement.classList.contains("gate")) setTimeout(() => $("gt-email")?.focus(), 80);
   $("sync-ic").innerHTML = ic("cloud");
   setSync(auth ? "busy" : "off");
   if (auth) syncNow("start");

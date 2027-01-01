@@ -53,12 +53,13 @@ function Hero(list, nx, at) {
 /* ---- 2 · Metas da semana ---- */
 function GoalsCard(at) {
   const ws = weekStart(at), gs = goalsOf(ws), prevN = goalsOf(addDays(ws, -7)).length;
-  const head = `<h2>Metas da semana <span class="ch-r">${gs.length ? `<span class="cnt num">${gs.filter(goalDone).length}/${gs.length}</span>` : ""}${gs.length && gs.length < 3 ? `<button class="x sm" data-a="goalNew" aria-label="Nova meta">${ic("plus")}</button>` : ""}</span></h2>`;
-  if (!gs.length) return `<article class="card goals">${head}<div class="empty c"><div class="ico">${ic("target")}</div><b>Defina suas metas da semana</b><span>Até 3 metas simples, como “correr 3 vezes” ou “ler 30 páginas”.</span>
+  const head = `<h2>Metas da semana <span class="ch-r">${gs.length ? `<span class="cnt num">${gs.filter(goalDone).length}/${gs.length}</span>` : ""}${gs.length && gs.length < MAXG ? `<button class="x sm" data-a="goalNew" aria-label="Nova meta">${ic("plus")}</button>` : ""}</span></h2>`;
+  if (!gs.length) return `<article class="card goals">${head}<div class="empty c"><div class="ico">${ic("target")}</div><b>Defina suas metas da semana</b><span>Até 6 metas simples: “correr 3 vezes”, “ler 30 páginas” ou só “meditar”. Algumas se contam sozinhas.</span>
     <div class="row2"><button class="btn pr sm" data-a="goalNew">${ic("plus")}Definir metas</button>${prevN ? `<button class="btn sm" data-a="goalRepeat">Repetir da semana passada</button>` : ""}</div></div></article>`;
-  return `<article class="card goals">${head}<ul class="glist">${gs.map(g => { const ok = goalDone(g), gf = ovFrom("g:" + g.id, goalPct(g)), fxg = ovFxTake("g:" + g.id);
-    return `<li class="${ok ? "done" : ""} ${fxg ? "fx" : ""} ${fxg && ok ? "fx-ok" : ""}"><button class="gbody" data-a="goalEdit" data-id="${g.id}" aria-label="Editar meta: ${esc(g.title)}"><span class="g1"><b title="${esc(g.title)}">${esc(g.title)}</b><small class="num">${ok ? "Meta batida" : `${fmtN(g.value)} de ${fmtN(g.target)}${g.unit ? " " + esc(g.unit) : ""}`}</small></span><span class="bar ${ok ? "ok" : ""}"><span style="width:${goalPct(g)}%;--from:${gf}%"></span></span></button>
-      <button class="x" data-a="goalBump" data-id="${g.id}" aria-label="Somar ${fmtN(g.step)} em: ${esc(g.title)}">${ic("plus")}</button></li>`; }).join("")}</ul></article>`;
+  return `<article class="card goals">${head}<ul class="glist">${gs.map(g => { const ok = goalDone(g), gf = ovFrom("g:" + g.id, goalPct(g)), fxg = ovFxTake("g:" + g.id), yn = g.target === 1 && !g.unit && !g.auto, left = Math.max(0, r1(g.target - g.value));
+    const sub = ok ? "Meta batida" : yn ? "Pendente" : `${fmtN(g.value)} de ${fmtN(g.target)}${g.unit ? " " + esc(g.unit) : ""} · faltam ${fmtN(left)}`;
+    return `<li class="${ok ? "done" : ""} ${fxg ? "fx" : ""} ${fxg && ok ? "fx-ok" : ""}"><button class="gbody" data-a="goalEdit" data-id="${g.id}" aria-label="Editar meta: ${esc(g.title)}"><span class="gring" style="--p:${goalPct(g)}">${ic(ok ? "check" : goalIcon(g))}</span><span class="gmain"><span class="g1"><b title="${esc(g.title)}">${esc(g.title)}</b>${g.auto ? `<i class="gauto">auto</i>` : ""}</span><small class="num">${sub}</small><span class="bar ${ok ? "ok" : ""}"><span style="width:${goalPct(g)}%;--from:${gf}%"></span></span></span></button>
+      <button class="x" data-a="goalBump" data-id="${g.id}" aria-label="${g.auto === "water" ? "Registrar um copo de água" : g.auto ? "Abrir para registrar" : `Somar ${fmtN(g.step)} em`}: ${esc(g.title)}">${ic(yn ? "check" : "plus")}</button></li>`; }).join("")}</ul></article>`;
 }
 
 /* ---- 3 · Leitura (setas entre os livros em leitura) ---- */

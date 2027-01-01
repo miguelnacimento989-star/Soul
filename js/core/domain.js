@@ -160,32 +160,40 @@ const goalsOf = ws => state.goals.filter(g => g.week === iso(ws));
 const goalPct = g => Math.min(100, Math.round(g.value / g.target * 100));
 const goalDone = g => g.value >= g.target;
 const fmtN = n => String(r1(n)).replace(".", ",");
-/* Meta automática de água: o valor é sempre a soma dos copos registrados na semana (widget de Água). */
-const waterWeekCups = (s, ws) => range(pd(ws), 7).reduce((n, d) => n + Math.round((s.water[iso(d)] || 0) / s.settings.cupMl), 0);
-function syncWaterGoals(s, dateIso) {
-  const ws = iso(weekStart(pd(dateIso)));
-  s.goals.forEach(g => { if (g.auto === "water" && g.week === ws) { g.value = waterWeekCups(s, ws); g.doneAt = g.value >= g.target ? g.doneAt || iso(now()) : null; } });
+/* Metas automáticas: o valor vem sempre dos registros reais da semana (água, treinos, páginas lidas). */
+const MAXG = 6, AUTO_GOALS = { water: "copos de água registrados", workout: "dias com treino registrado (aba Treinos)", read: "páginas lidas registradas (aba Biblioteca)" };
+function autoVal(s, g) {
+  const days = range(pd(g.week), 7).map(iso);
+  if (g.auto === "water") return days.reduce((n, k) => n + Math.round((s.water[k] || 0) / s.settings.cupMl), 0);
+  if (g.auto === "workout") return new Set(s.workouts.filter(w => days.includes(w.date)).map(w => w.date)).size;
+  if (g.auto === "read") return s.readingLog.filter(e => days.includes(e.date)).reduce((n, e) => n + e.pages, 0);
+  return 0;
+}
+function syncAutoGoals(s) {
+  s.goals.forEach(g => { if (!g.auto) return; g.value = autoVal(s, g); g.doneAt = g.value >= g.target ? g.doneAt || iso(now()) : null; });
 }
 function addGoal(d) {
-  if (goalsOf(pd(d.week)).length >= 3) return false; const id = uid("g");
-  commit(s => { const g = { id, title: d.title, week: d.week, target: d.target, unit: d.unit || "", step: d.step || 1, value: d.value || 0, doneAt: null, auto: d.auto === "water" ? "water" : null }; s.goals.push(g); if (g.auto) syncWaterGoals(s, g.week); }); return id;
+  if (goalsOf(pd(d.week)).length >= MAXG) return false; const id = uid("g");
+  commit(s => { const g = { id, title: d.title, week: d.week, target: d.target, unit: d.unit || "", step: d.step || 1, value: d.value || 0, doneAt: null, auto: AUTO_GOALS[d.auto] ? d.auto : null }; s.goals.push(g); }); return id;
 }
-function updateGoal(id, d) { commit(s => { const g = s.goals.find(x => x.id === id); if (!g) return; Object.assign(g, d); g.doneAt = goalDone(g) ? g.doneAt || iso(now()) : null; if (g.auto) syncWaterGoals(s, g.week); }); }
+function updateGoal(id, d) { commit(s => { const g = s.goals.find(x => x.id === id); if (!g) return; Object.assign(g, d); g.doneAt = goalDone(g) ? g.doneAt || iso(now()) : null; }); }
 function bumpGoal(id, delta) {
   const a = state.goals.find(x => x.id === id);
   if (a?.auto === "water") { const k = iso(now()); if (a.week === iso(weekStart(now()))) setWaterCups(k, waterCupsOf(k) + 1); return; }   // o "+" da meta de água registra um copo hoje
+  if (a?.auto === "workout") { location.hash = "#treinos"; return; }   // treinos e leitura são registrados nas próprias abas
+  if (a?.auto === "read") { location.hash = "#biblioteca"; return; }
   commit(s => { const g = s.goals.find(x => x.id === id); if (!g) return; g.value = Math.max(0, r1(g.value + delta)); g.doneAt = goalDone(g) ? g.doneAt || iso(now()) : null; }); }
 function deleteGoal(id) { commit(s => { s.goals = s.goals.filter(g => g.id !== id); }); }
 function repeatGoals(fromWs, toWs) { // copia as metas da semana anterior, com o contador zerado
   const src = goalsOf(fromWs); if (!src.length || goalsOf(toWs).length) return 0;
-  commit(s => { src.slice(0, 3).forEach(g => s.goals.push({ ...g, id: uid("g"), week: iso(toWs), value: 0, doneAt: null })); }); return src.length;
+  commit(s => { src.slice(0, MAXG).forEach(g => s.goals.push({ ...g, id: uid("g"), week: iso(toWs), value: 0, doneAt: null })); }); return src.length;
 }
 
 /* =====================  ÁGUA  ===================== */
 /* Meta = ~35 ml por kg de peso (referência geral, não orientação médica), arredondada em copos. */
 function waterCfg() { const { weightKg, cupMl } = state.settings, cups = Math.max(1, Math.round(weightKg * 35 / cupMl)); return { cup: cupMl, cups, goal: cups * cupMl }; }
 const waterCupsOf = (k, cfg = waterCfg()) => Math.round((state.water[k] || 0) / cfg.cup);
-function setWaterCups(k, n) { commit(s => { if (n <= 0) delete s.water[k]; else s.water[k] = n * s.settings.cupMl; syncWaterGoals(s, k); }); }
+function setWaterCups(k, n) { commit(s => { if (n <= 0) delete s.water[k]; else s.water[k] = n * s.settings.cupMl; }); }
 /* ritmo ideal: distribui a meta entre 07:00 e 23:00 */
 /* horário de cada copo (minutos do dia, de 5 em 5): o dia 07:00–23:00 dividido em partes iguais */
 const waterSlot = (i, cfg = waterCfg()) => Math.round((420 + (i - 0.5) * 960 / cfg.cups) / 5) * 5;

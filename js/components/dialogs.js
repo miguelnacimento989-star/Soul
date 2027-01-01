@@ -24,33 +24,42 @@ addEventListener("keydown", e => { // atalho "N" para captura rápida fora de ca
   if (e.key.toLowerCase() === "n" && !e.ctrlKey && !e.metaKey && !e.altKey && !modalOpen() && !/INPUT|TEXTAREA|SELECT/.test(e.target.tagName) && !e.target.isContentEditable) { e.preventDefault(); actions.capture(); }
 });
 
-/* ---------- Metas da semana (até 3, números simples) ---------- */
+/* ---------- Metas da semana (até 6; números simples, de contar ou de fazer/não fazer; algumas se contam sozinhas) ---------- */
 let goalEd = null;
-const GOAL_EX = [["Exercício", "Fazer exercício", 3, "vezes", 1], ["Leitura", "Ler", 30, "páginas", 10], ["Estudo", "Estudar", 3, "h", 0.5], ["Água", "Beber água", 0, "copos", 1, "water"]];
+const GOAL_EX = [["Exercício", "Fazer exercício", 3, "vezes", 1, null], ["Leitura", "Ler", 30, "páginas", 10, null], ["Estudo", "Estudar", 3, "h", 0.5, null], ["Meditar", "Meditar", 5, "dias", 1, null],
+  ["Água · automática", "Beber água", 0, "copos", 1, "water"], ["Treinos · automática", "Treinar", 4, "dias", 1, "workout"], ["Leitura · automática", "Ler", 60, "páginas", 1, "read"]];
+const goalIcon = g => ({ water: "drop", workout: "dumbbell", read: "book" }[g.auto] || "target");
 function openGoal(g) {
   goalEd = { id: g?.id || null, week: g?.week || iso(weekStart(now())), auto: g?.auto || null };
-  openModal(mh(g ? "Editar meta" : "Nova meta", "Algo simples que você quer bater nesta semana") +
-    (g ? "" : `<div class="tabs" role="group" aria-label="Exemplos">${GOAL_EX.map((x, i) => `<button class="tab" data-a="goalEx" data-i="${i}">${x[0]}</button>`).join("")}</div>`) +
-    `<label class="lb">Meta<input class="inp" id="g-t" maxlength="60" value="${esc(g?.title || "")}" placeholder="Ex.: Correr ou fazer cardio" autofocus></label>
-     <div class="two"><label class="lb">Quanto<input class="inp num" id="g-n" inputmode="decimal" value="${g ? fmtN(g.target) : ""}" placeholder="3"></label><label class="lb">Unidade<input class="inp" id="g-u" maxlength="14" value="${esc(g?.unit || "")}" placeholder="vezes, páginas, h"></label></div>
-     <div class="two"><label class="lb">Cada toque no + soma<input class="inp num" id="g-s" inputmode="decimal" value="${g ? fmtN(g.step) : "1"}"></label>${g && !g.auto ? `<label class="lb">Feito até agora<input class="inp num" id="g-v" inputmode="decimal" value="${fmtN(g.value)}"></label>` : ""}</div>
-     <div class="hint" id="g-auto" ${g?.auto ? "" : "hidden"}>Meta automática: conta sozinha os copos que você registra no widget de Água.</div>
+  const au = a => a ? `Meta automática: conta sozinha ${AUTO_GOALS[a]}.` : "";
+  openModal(mh(g ? "Editar meta" : "Nova meta", "Algo que você quer bater nesta semana") +
+    (g ? "" : `<div class="tabs gex" role="group" aria-label="Exemplos">${GOAL_EX.map((x, i) => `<button class="tab" data-a="goalEx" data-i="${i}">${x[0]}</button>`).join("")}</div>`) +
+    `<label class="lb">Nome da meta<input class="inp" id="g-t" maxlength="60" value="${esc(g?.title || "")}" placeholder="Ex.: Correr 3 vezes, meditar, ir à aula"></label>
+     <div class="two"><label class="lb">Quanto (opcional)<input class="inp num" id="g-n" inputmode="decimal" value="${g && !(g.target === 1 && !g.unit) ? fmtN(g.target) : ""}" placeholder="3"></label><label class="lb">Unidade<input class="inp" id="g-u" maxlength="14" value="${esc(g?.unit || "")}" placeholder="vezes, páginas, h"></label></div>
+     <div class="hint" id="g-h">Deixe “Quanto” em branco para uma meta de fazer ou não fazer (um toque conclui).</div>
+     <div class="two" id="g-2" ${g?.auto ? "hidden" : ""}><label class="lb">Cada toque no + soma<input class="inp num" id="g-s" inputmode="decimal" value="${g ? fmtN(g.step) : "1"}"></label>${g ? `<label class="lb">Feito até agora<input class="inp num" id="g-v" inputmode="decimal" value="${fmtN(g.value)}"></label>` : ""}</div>
+     <div class="hint" id="g-auto" ${g?.auto ? "" : "hidden"}>${au(g?.auto)}</div>
      <div class="err" id="g-e" role="alert"></div>
      <div class="acts" id="g-a"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="goalSave">Salvar</button></div>${g ? `<div class="acts"><button class="btn dg gh" data-a="goalDel">${ic("trash")}Excluir meta</button></div>` : ""}
      <div class="acts" id="g-c" hidden><span class="muted" style="align-self:center;flex:2">Excluir esta meta?</span><button class="btn" data-a="goalDelNo">Não</button><button class="btn pr" data-a="goalDelYes">Excluir</button></div>`);
 }
 const numIn = v => Number(String(v).trim().replace(",", "."));
-actions.goalEx = el => { const x = GOAL_EX[+el.dataset.i]; goalEd.auto = x[5] || null; $("g-auto").hidden = !goalEd.auto; const tg = x[5] === "water" ? waterCfg().cups * 7 : x[2]; $("g-t").value = x[1]; $("g-n").value = fmtN(tg); $("g-u").value = x[3]; $("g-s").value = fmtN(x[4]); };
-actions.goalNew = () => { if (goalsOf(weekStart(now())).length >= 3) { toast("Máximo de 3 metas por semana", true); return; } openGoal(null); };
+actions.goalEx = el => {
+  const x = GOAL_EX[+el.dataset.i]; goalEd.auto = x[5]; $("g-auto").hidden = !x[5]; $("g-auto").textContent = x[5] ? `Meta automática: conta sozinha ${AUTO_GOALS[x[5]]}.` : ""; $("g-2").hidden = !!x[5];
+  $("g-t").value = x[1]; $("g-n").value = fmtN(x[5] === "water" ? waterCfg().cups * 7 : x[2]); $("g-u").value = x[3]; $("g-s").value = fmtN(x[4]);
+  document.querySelectorAll(".gex .tab").forEach((b, i) => b.setAttribute("aria-pressed", String(i === +el.dataset.i)));
+};
+actions.goalNew = () => { if (goalsOf(weekStart(now())).length >= MAXG) { toast(`Máximo de ${MAXG} metas por semana`, true); return; } openGoal(null); };
 actions.goalEdit = el => { const g = state.goals.find(x => x.id === el.dataset.id); if (g) openGoal(g); };
+const goalErr = (msg, id) => { const e = $("g-e"); e.textContent = msg; toast(msg, true); e.scrollIntoView?.({ block: "nearest" }); $(id)?.focus(); };
 actions.goalSave = () => {
-  const t = $("g-t").value.trim(), n = numIn($("g-n").value), st = numIn($("g-s").value), v = $("g-v") ? numIn($("g-v").value) : 0, e = $("g-e");
-  if (!t) { e.textContent = "Escreva a meta."; $("g-t").focus(); return; }
-  if (!(n > 0) || n > 9999) { e.textContent = "Informe quanto quer alcançar (maior que zero)."; $("g-n").focus(); return; }
-  if (!(st > 0) || st > n) { e.textContent = "O valor do toque deve ser maior que zero e não passar da meta."; $("g-s").focus(); return; }
-  if (!(v >= 0)) { e.textContent = "O valor feito não pode ser negativo."; return; }
-  const d = { title: t, target: r1(n), unit: $("g-u").value.trim(), step: r1(st), auto: goalEd.auto };
-  if (goalEd.id) updateGoal(goalEd.id, { ...d, value: r1(v) }); else if (!addGoal({ ...d, week: goalEd.week })) { e.textContent = "Esta semana já tem 3 metas."; return; }
+  const t = $("g-t").value.trim(), raw = $("g-n").value.trim(), yn = raw === "", n = yn ? 1 : numIn(raw), st = yn || goalEd.auto ? 1 : numIn($("g-s").value), v = $("g-v") ? numIn($("g-v").value) : 0;
+  if (!t) return goalErr("Escreva o nome da meta.", "g-t");
+  if (!(n > 0) || n > 9999) return goalErr("“Quanto” precisa ser um número maior que zero (ou deixe em branco).", "g-n");
+  if (!(st > 0) || st > n) return goalErr("O valor do toque deve ser maior que zero e não passar da meta.", "g-s");
+  if (!(v >= 0)) return goalErr("O valor feito não pode ser negativo.", "g-v");
+  const d = { title: t, target: r1(n), unit: yn ? "" : $("g-u").value.trim(), step: r1(st), auto: goalEd.auto };
+  if (goalEd.id) updateGoal(goalEd.id, { ...d, value: goalEd.auto ? 0 : r1(v) }); else if (!addGoal({ ...d, week: goalEd.week })) return goalErr(`Esta semana já tem ${MAXG} metas.`, "g-t");
   closeModal(); toast("Meta salva");
 };
 actions.goalDel = () => { $("g-a").hidden = true; $("g-c").hidden = false; };
