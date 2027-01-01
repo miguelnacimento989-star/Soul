@@ -107,12 +107,12 @@
 .sk-n{display:flex;align-items:center;gap:10px;margin-top:7px;font-size:var(--fs-sm);min-width:0}.sk-n span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 
 /* Modo uma-tela (desktop com altura suficiente) */
-@media(min-width:1101px) and (min-height:840px){
+@media(min-width:1101px) and (min-height:600px){
   body[data-page="visao-geral"] .app{height:100vh;grid-template-rows:minmax(0,1fr)}
   body[data-page="visao-geral"] main{display:flex;flex-direction:column;min-height:0}
   body[data-page="visao-geral"] .top{margin:0 0 14px;flex:none}
   body[data-page="visao-geral"] #p-visao-geral.on{display:grid;grid-template-rows:minmax(0,1fr);flex:1;min-height:0}
-  .ov-grid{min-height:0;grid-template-rows:minmax(0,1fr) auto minmax(0,1fr)}
+  .ov-grid{min-height:0;grid-template-rows:minmax(0,1.3fr) auto minmax(0,1fr)}
   .ov-grid>.card{overflow:hidden}
   .tl-list{overflow-x:auto;overflow-y:hidden}
 }
@@ -537,3 +537,20 @@ body.dg-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .sk-up{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:12px;padding:10px 12px;border-radius:14px;background:var(--ok-s);border:1px solid rgba(120,210,140,.3);color:var(--ok);font-weight:700;font-size:13px}.sk-up span{display:inline-flex;gap:6px;align-items:center}
 .sk-past{margin-top:8px}
 .sk-tpl{display:flex;align-items:center;justify-content:space-between;gap:14px;padding:14px 18px;margin-bottom:14px;flex-wrap:wrap}.sk-tpl>div{display:flex;flex-direction:column;gap:4px;flex:1;min-width:220px}.sk-tpl span{color:var(--mut);font-size:var(--fs-xs);line-height:1.4}
+
+/* Telas baixas (notebooks): painel inteiro sem rolagem — metas mais compactas */
+@media(min-width:1101px) and (max-height:920px){
+  .ov-grid .glist{max-height:none;flex:1;min-height:0;gap:5px;justify-content:flex-start}
+  .ov-grid .glist li{padding:5px 9px}
+  .ov-grid .gring{width:30px;height:30px;font-size:13px}.ov-grid .gring::before{inset:3px}
+  .ov-grid .gmain{gap:2px}.ov-grid .gmain .g1 b{font-size:13px}.ov-grid .gmain small{font-size:11px;line-height:1.2}
+  .ov-grid .glist .bar{height:3px}.ov-grid .glist .x{width:28px;height:28px}
+  .ov-grid .gtpl{margin-top:6px;font-size:11px}.ov-grid .gtpl button{min-height:18px;font-size:11px}
+  .ov-grid>.card{padding:13px 16px}.ov-grid>.card>h2{margin-bottom:6px;min-height:22px}
+}
+@media(min-width:1101px) and (max-height:720px){
+  .ov-grid .gtpl{display:none}
+  .ov-grid .rlist2 li:nth-child(n+3),.ov-grid .sklist li:nth-child(n+2){display:none}
+  .ov-grid .water .w-msg{display:none}.ov-grid .water .w-top{margin-bottom:2px}.ov-grid .water .cups{margin-top:4px}
+  .ov-grid>.card{padding:10px 14px}
+}
