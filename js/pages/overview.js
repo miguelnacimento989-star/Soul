@@ -130,7 +130,7 @@ function SkillsCard() {
   const list = state.skills.slice(0, 2);
   return `<article class="card skills">${head(1)}<ul class="sklist">${list.map(k => { const f = skillInfo(k), pl = ovFrom("lv:" + k.id, f.lv, -1), fxk = ovFxTake("sk:" + k.id);
     return `<li class="${fxk ? "fx" : ""} ${pl >= 0 && f.lv > pl ? "up" : ""}"><div class="sk-h"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></div>${lvBar(f.lv, pl)}
-      ${f.next ? `<div class="sk-n"><button class="tick sq" data-a="stepToggle" data-sk="${k.id}" data-id="${f.next.id}" aria-pressed="false" aria-label="Concluir etapa: ${esc(f.next.title)}"></button><span title="${esc(f.next.title)}">${esc(f.next.title)}</span></div>` : `<div class="sk-n muted small">${f.total ? "Todas as etapas concluídas" : "Defina as etapas na página da habilidade"}</div>`}</li>`; }).join("")}</ul>
+      ${f.next ? `<div class="sk-n"><button class="tick sq" data-a="stepToggle" data-sk="${k.id}" data-id="${f.next.id}" aria-pressed="false" aria-label="Concluir etapa: ${esc(f.next.title)}"></button><span title="${esc(f.next.title)}">${esc(f.next.title)}${f.next.need > 1 ? ` <small class="muted num">${f.next.count}/${f.next.need}</small>` : ""}</span></div>` : `<div class="sk-n muted small">${f.total ? `Nível ${esc(f.label)} concluído` : "Defina as etapas na página da habilidade"}</div>`}</li>`; }).join("")}</ul>
     ${state.skills.length > 2 ? `<div class="card-f small"><span class="muted">+${state.skills.length - 2} ${state.skills.length - 2 === 1 ? "habilidade" : "habilidades"}</span></div>` : ""}</article>`;
 }
 
@@ -166,7 +166,7 @@ actions.readQuick = el => {
 };
 addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "rd-n") { e.preventDefault(); document.querySelector('[data-a="readQuick"]')?.click(); } });
 actions.waterSet = el => { const k = todayIso(), n = +el.dataset.n, cur = waterCupsOf(k); setWaterCups(k, n === cur ? n - 1 : n); };
-actions.stepToggle = el => { ovFx("sk:" + el.dataset.sk); toggleStep(el.dataset.sk, el.dataset.id); toast("Etapa concluída"); };
+actions.stepToggle = el => { ovFx("sk:" + el.dataset.sk); const t = getSk(el.dataset.sk)?.steps.find(x => x.id === el.dataset.id); bumpStep(el.dataset.sk, el.dataset.id, 1); toast(t && t.need > 1 && !getSk(el.dataset.sk).steps.find(x => x.id === el.dataset.id).done ? `Registrado: ${getSk(el.dataset.sk).steps.find(x => x.id === el.dataset.id).count} de ${t.need}` : "Etapa concluída"); };
 actions.openAct = el => {
   const at = now(), a = planFor(at, at).list.find(x => x.id === el.dataset.id); if (!a) return;
   openModal(mh(a.name, `${a.time} – ${a.end} · ${STATUS_LABEL[a.status]}`) + `<div class="acts"><button class="btn ${a.done ? "" : "pr"}" data-a="modalToggle" data-id="${a.id}">${a.done ? "Desfazer conclusão" : "Marcar como concluída"}</button></div>`);

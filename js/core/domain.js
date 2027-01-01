@@ -219,15 +219,19 @@ function setWaterSettings(weightKg, cupMl) { commit(s => { s.settings.weightKg =
 const SKILL_LEVELS = ["Iniciante", "Aprendiz", "Intermediário", "Avançado", "Mestre"];
 const getSk = id => state.skills.find(k => k.id === id);
 function skillInfo(k) {
-  const total = k.steps.length, done = k.steps.filter(t => t.done).length, pct = total ? Math.round(done / total * 100) : 0;
+  const cur = k.steps.filter(t => (t.lvl || "") === (k.stage || "")), total = cur.length, done = cur.filter(t => t.done).length, pct = total ? Math.round(done / total * 100) : 0;
   const lv = !total ? 0 : done === total ? 4 : Math.min(3, Math.floor(pct / 25));
-  return { total, done, pct, lv, label: SKILL_LEVELS[lv], next: k.steps.find(t => !t.done) || null };
+  const si = STAGES.indexOf(k.stage), nextStage = si >= 0 && si < STAGES.length - 1 ? STAGES[si + 1] : null;
+  return { total, done, pct, lv, label: k.stage || SKILL_LEVELS[lv], cur, past: k.steps.length - total, next: cur.find(t => !t.done) || null, nextStage, complete: total > 0 && done === total };
 }
-function addSkill(name) { const id = uid("sk"); commit(s => { s.skills.push({ id, name, steps: [], created: iso(now()) }); }); return id; }
-function renameSkill(id, name) { commit(s => { const k = s.skills.find(x => x.id === id); if (k) k.name = name; }); }
+function addSkill(name, stage = null) { const id = uid("sk"); commit(s => { s.skills.push({ id, name, stage, steps: [], created: iso(now()) }); }); return id; }
+function updateSkill(id, name, stage) { commit(s => { const k = s.skills.find(x => x.id === id); if (!k) return; const old = k.stage || ""; k.name = name; k.stage = stage || null; k.steps.forEach(t => { if ((t.lvl || "") === old) t.lvl = stage || ""; }); }); }
 function deleteSkill(id) { commit(s => { s.skills = s.skills.filter(k => k.id !== id); }); }
-function addStep(id, title) { commit(s => { s.skills.find(x => x.id === id)?.steps.push({ id: uid("st"), title, done: false, doneAt: null }); }); }
-function toggleStep(id, stepId) { commit(s => { const t = s.skills.find(x => x.id === id)?.steps.find(x => x.id === stepId); if (t) { t.done = !t.done; t.doneAt = t.done ? iso(now()) : null; } }); }
+function addStep(id, title, need = 1) { commit(s => { const k = s.skills.find(x => x.id === id); k?.steps.push({ id: uid("st"), title, need: Math.min(20, Math.max(1, Math.floor(need) || 1)), count: 0, done: false, doneAt: null, lvl: k.stage || "" }); }); }
+const stepSet = (t, n) => { t.count = Math.max(0, Math.min(t.need, n)); t.done = t.count >= t.need; t.doneAt = t.done ? iso(now()) : null; if (t.done) t.count = t.need; };
+function toggleStep(id, stepId) { commit(s => { const t = s.skills.find(x => x.id === id)?.steps.find(x => x.id === stepId); if (t) stepSet(t, t.done ? 0 : t.need); }); }
+function bumpStep(id, stepId, d) { commit(s => { const t = s.skills.find(x => x.id === id)?.steps.find(x => x.id === stepId); if (t) stepSet(t, (t.done ? t.need : t.count) + d); }); }
+function levelUp(id) { commit(s => { const k = s.skills.find(x => x.id === id); if (!k) return; const i = STAGES.indexOf(k.stage); if (i >= 0 && i < STAGES.length - 1) k.stage = STAGES[i + 1]; }); }
 function deleteStep(id, stepId) { commit(s => { const k = s.skills.find(x => x.id === id); if (k) k.steps = k.steps.filter(t => t.id !== stepId); }); }
 
 /* =====================  LEITURA  ===================== */

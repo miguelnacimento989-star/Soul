@@ -34,6 +34,7 @@ const seedBooks = () => { let n = 0; return Object.entries(SEED).flatMap(([cat, 
 
 /* Períodos em que a rotina fica em pausa (sem atividades): antes do início do uso e recesso de 1 a 3 de janeiro de 2027. Editável na aba Rotina. */
 const defaultPauses = () => [{ id: "p-inicio", from: "2000-01-01", to: "2026-12-31", label: "Antes do início" }, { id: "p-recesso", from: "2027-01-01", to: "2027-01-03", label: "Recesso" }];
+const STAGES = ["Básico", "Intermediário", "Avançado"];
 /* Metas fixas de cada semana (editáveis no cartão de metas): cardio 3 vezes, estudar 5 h, ler 30 páginas e beber 45 copos. */
 const defaultGoalTpl = () => [{ title: "Cardio", target: 3, unit: "vezes", step: 1, auto: "cardio" }, { title: "Estudar", target: 5, unit: "h", step: 0.5, auto: null }, { title: "Ler", target: 30, unit: "páginas", step: 1, auto: "read" }, { title: "Beber água", target: 45, unit: "copos", step: 1, auto: "water" }];
 const defaults = () => ({
@@ -85,8 +86,10 @@ function sanitize(raw) {
     return { id: g.id, title: g.title.trim().slice(0, 60), week: g.week, target, unit: isNew ? (isStr(g.unit) ? g.unit.trim().slice(0, 14) : "") : "%", step: Number(g.step) > 0 ? r1(+g.step) : 1, value, doneAt: isDate(g.doneAt) ? g.doneAt : null, auto: ["water", "workout", "read", "cardio"].includes(g.auto) ? g.auto : null };
   });
   const skills = (Array.isArray(o.skills) ? o.skills : []).filter(k => k && isStr(k.id) && isStr(k.name) && k.name.trim()).map(k => ({
-    id: k.id, name: k.name.trim().slice(0, 40), created: isDate(k.created) ? k.created : iso(now()),
-    steps: (Array.isArray(k.steps) ? k.steps : []).filter(t => t && isStr(t.id) && isStr(t.title) && t.title.trim()).map(t => ({ id: t.id, title: t.title.trim().slice(0, 70), done: !!t.done, doneAt: t.done && isDate(t.doneAt) ? t.doneAt : null })) }));
+    id: k.id, name: k.name.trim().slice(0, 40), created: isDate(k.created) ? k.created : iso(now()), stage: STAGES.includes(k.stage) ? k.stage : null,
+    steps: (Array.isArray(k.steps) ? k.steps : []).filter(t => t && isStr(t.id) && isStr(t.title) && t.title.trim()).map(t => {
+      const need = Math.min(20, Math.max(1, Math.floor(+t.need) || 1)), done = Number.isFinite(+t.count) && t.count !== undefined ? Math.floor(+t.count) >= need : !!t.done, count = done ? need : Math.min(need - 1, Math.max(0, Math.floor(+t.count) || 0));
+      return { id: t.id, title: t.title.trim().slice(0, 70), need, count, done, doneAt: done && isDate(t.doneAt) ? t.doneAt : null, lvl: STAGES.includes(t.lvl) ? t.lvl : "" }; }) }));
   const water = {}; if (o.water && typeof o.water === "object") Object.keys(o.water).forEach(k => { const v = Math.floor(+o.water[k]); if (isDate(k) && v > 0 && v <= 20000) water[k] = v; });
   const st = o.settings || {}, settings = { weightKg: Number(st.weightKg) >= 30 && Number(st.weightKg) <= 300 ? r1(+st.weightKg) : 77, cupMl: Number(st.cupMl) >= 100 && Number(st.cupMl) <= 1000 ? Math.floor(+st.cupMl) : 300 };
   const pr = {}; if (o.priorities && typeof o.priorities === "object") Object.keys(o.priorities).forEach(k => { if (isDate(k) && Array.isArray(o.priorities[k])) pr[k] = o.priorities[k].filter(p => p && ["row", "reminder"].includes(p.type) && isStr(p.id)).slice(0, 3); });
