@@ -29,26 +29,56 @@ function skTplCleanOnce() {
   commit(s => { SK_TPL.forEach(t => { const k = tplFind(s, t), keep = new Set(t.steps.map(([ti]) => norm(ti))); if (k) k.steps = k.steps.filter(y => keep.has(norm(y.title))); }); s.skTplClean = true; });
 }
 
-function renderSkills() {
-  const cards = state.skills.map(k => { const f = skillInfo(k);
-    return `<article class="card sk" id="sk-${k.id}"><div class="sk-top"><div class="sk-ti"><h3 title="${esc(k.name)}">${esc(k.name)}</h3><span class="lvl">${f.label}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>
-      <div class="sk-lv">${lvBar(f.lv)}<span class="small muted num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</span></div>
-      ${f.next ? `<div class="sk-next"><span class="eyebrow">Próximo passo</span><b>${esc(f.next.title)}</b></div>` : f.total ? `<div class="sk-next ok"><span class="eyebrow">Nível máximo</span><b>Todas as etapas concluídas</b></div>` : `<div class="sk-next"><span class="eyebrow">Comece aqui</span><b>Adicione a primeira etapa abaixo</b></div>`}
-      <ul class="stl">${f.cur.map(t => `<li class="${t.done ? "done" : ""}">${t.need > 1 ? `<button class="rep ${t.done ? "ok" : ""}" data-a="stepBump" data-sk="${k.id}" data-id="${t.id}" aria-label="Registrar uma vez: ${esc(t.title)} (${t.count} de ${t.need})">${t.done ? ic("check") : `<b class="num">${t.count}/${t.need}</b>`}</button>` : `<label class="ck"><input type="checkbox" data-c="stepChk" data-sk="${k.id}" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)}"></label>`}<span title="${esc(t.title)}">${esc(t.title)}${t.need > 1 ? ` <small class="muted num">${t.done ? `${t.need}× feito` : `faça ${t.need}×`}</small>` : ""}</span>${t.need > 1 && (t.count > 0 || t.done) ? `<button class="x sm" data-a="stepUndo" data-sk="${k.id}" data-id="${t.id}" aria-label="Desfazer uma vez">−</button>` : ""}<button class="x sm" data-a="stepDel" data-sk="${k.id}" data-id="${t.id}" aria-label="Remover etapa">${ic("close")}</button></li>`).join("")}</ul>
+/* Duas visualizações: "cards" (padrão; blocos compactos que abrem uma janela com as etapas) e "list" (visão geral, tudo aberto). */
+const skView = () => localStorage.getItem("soul.skview") === "list" ? "list" : "cards";
+actions.skViewSet = el => { localStorage.setItem("soul.skview", el.dataset.v === "list" ? "list" : "cards"); renderSkills(); };
+const stepsBlock = (k, f) => `<ul class="stl">${f.cur.map(t => `<li class="${t.done ? "done" : ""}">${t.need > 1 ? `<button class="rep ${t.done ? "ok" : ""}" data-a="stepBump" data-sk="${k.id}" data-id="${t.id}" aria-label="Registrar uma vez: ${esc(t.title)} (${t.count} de ${t.need})">${t.done ? ic("check") : `<b class="num">${t.count}/${t.need}</b>`}</button>` : `<label class="ck"><input type="checkbox" data-c="stepChk" data-sk="${k.id}" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)}"></label>`}<span title="${esc(t.title)}">${esc(t.title)}${t.need > 1 ? ` <small class="muted num">${t.done ? `${t.need}× feito` : `faça ${t.need}×`}</small>` : ""}</span>${t.need > 1 && (t.count > 0 || t.done) ? `<button class="x sm" data-a="stepUndo" data-sk="${k.id}" data-id="${t.id}" aria-label="Desfazer uma vez">−</button>` : ""}<button class="x sm" data-a="stepDel" data-sk="${k.id}" data-id="${t.id}" aria-label="Remover etapa">${ic("close")}</button></li>`).join("")}</ul>
       ${f.complete ? `<div class="sk-up"><span>${ic("check")} Nível ${esc(f.label)} concluído!</span>${f.nextStage ? `<button class="btn pr sm" data-a="skUp" data-id="${k.id}">Subir para ${f.nextStage}</button>` : ""}</div>` : ""}
       ${f.past ? `<div class="small muted sk-past">+ ${f.past} ${f.past === 1 ? "etapa" : "etapas"} de níveis anteriores</div>` : ""}
-      <div class="sk-add"><input class="inp" maxlength="70" placeholder="Nova etapa (ex.: treinar frenagem)" data-sk="${k.id}" id="st-${k.id}" aria-label="Nova etapa de ${esc(k.name)}"><input class="inp num sk-rep" id="sn-${k.id}" inputmode="numeric" maxlength="2" value="1" aria-label="Repetições necessárias" title="Quantas vezes fazer"><button class="btn sm" data-a="stepAdd" data-id="${k.id}">${ic("plus")}Adicionar</button></div></article>`; }).join("");
-  $("p-habilidades").innerHTML = `${tplBanner()}<div class="skbar"><span class="muted small">Defina etapas para cada habilidade. O nível sobe conforme você as conclui.</span><button class="btn pr sm" data-a="skNew">${ic("plus")}Nova habilidade</button></div>
-    ${cards ? `<div class="skgrid">${cards}</div>` : `<div class="card"><div class="empty c"><div class="ico">${ic("medal")}</div><b>Nenhuma habilidade ainda</b><span>Crie uma habilidade que você quer melhorar, como direção de moto, e quebre em etapas.</span><button class="btn pr sm" data-a="skNew">${ic("plus")}Criar habilidade</button></div></div>`}`;
+      <div class="sk-add"><input class="inp" maxlength="70" placeholder="Nova etapa (ex.: treinar frenagem)" data-sk="${k.id}" id="st-${k.id}" aria-label="Nova etapa de ${esc(k.name)}"><input class="inp num sk-rep" id="sn-${k.id}" inputmode="numeric" maxlength="2" value="1" aria-label="Repetições necessárias" title="Quantas vezes fazer"><button class="btn sm" data-a="stepAdd" data-id="${k.id}">${ic("plus")}Adicionar</button></div>`;
+const nextPill = f => f.next ? `<span class="eyebrow">Próximo passo</span><b>${esc(f.next.title)}</b>${f.next.need > 1 ? `<small class="num">${f.next.count}/${f.next.need} feitas</small>` : ""}` : f.total ? `<span class="eyebrow">Nível ${esc(f.label)}</span><b>Todas as etapas concluídas</b>` : `<span class="eyebrow">Comece aqui</span><b>Adicione a primeira etapa</b>`;
+const ringHtml = f => `<span class="skc-ring ${f.complete ? "ok" : ""}" style="--p:${f.pct}"><b class="num">${f.complete ? ic("check") : `${f.pct}<i>%</i>`}</b></span>`;
+function listCard(k) { const f = skillInfo(k);
+  return `<article class="card sk" id="sk-${k.id}"><div class="sk-top"><div class="sk-ti"><h3 title="${esc(k.name)}">${esc(k.name)}</h3><span class="lvl">${f.label}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>
+      <div class="sk-lv">${lvBar(f.lv)}<span class="small muted num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</span></div>
+      <div class="sk-next ${f.complete ? "ok" : ""}">${nextPill(f)}</div>
+      ${stepsBlock(k, f)}</article>`; }
+function blockCard(k) { const f = skillInfo(k);
+  return `<button class="card skc ${f.complete ? "ok" : ""}" data-a="skOpen" data-id="${k.id}" aria-label="Abrir etapas de ${esc(k.name)}">
+      <span class="skc-h">${ringHtml(f)}<span class="skc-t"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></span></span>
+      <span class="skc-c num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}${f.past ? ` · +${f.past} antigas` : ""}</span>
+      <span class="skc-n">${nextPill(f)}</span>
+      <span class="skc-f">Ver etapas ${ic("chev")}</span></button>`; }
+function renderSkills() {
+  const v = skView(), cards = state.skills.map(v === "list" ? listCard : blockCard).join("");
+  const vt = `<div class="vt" role="group" aria-label="Modo de visualização"><button data-a="skViewSet" data-v="cards" class="${v === "cards" ? "on" : ""}" aria-pressed="${v === "cards"}" aria-label="Ver em cards" title="Cards">${ic("grid")}</button><button data-a="skViewSet" data-v="list" class="${v === "list" ? "on" : ""}" aria-pressed="${v === "list"}" aria-label="Ver em lista completa" title="Lista completa">${ic("rows")}</button></div>`;
+  $("p-habilidades").innerHTML = `${tplBanner()}<div class="skbar"><span class="muted small">Defina etapas para cada habilidade. O nível sobe conforme você as conclui.</span><div class="skbar-r"><button class="btn pr sm" data-a="skNew">${ic("plus")}Nova habilidade</button>${vt}</div></div>
+    ${cards ? `<div class="${v === "list" ? "skgrid" : "skcards"}">${cards}</div>` : `<div class="card"><div class="empty c"><div class="ico">${ic("medal")}</div><b>Nenhuma habilidade ainda</b><span>Crie uma habilidade que você quer melhorar, como direção de moto, e quebre em etapas.</span><button class="btn pr sm" data-a="skNew">${ic("plus")}Criar habilidade</button></div></div>`}`;
+  refreshDetail();
+}
+/* Janela de detalhe: todas as etapas da habilidade (concluir, repetições, adicionar, subir de nível) */
+const detailOpen = () => modalOpen() && !!$("skm");
+function detailHtml(k) { const f = skillInfo(k);
+  return mh(k.name, f.label) + `<div id="skm" data-id="${k.id}"><div class="skm-sum">${ringHtml(f)}<div class="skm-t"><b class="num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</b><span class="muted small">${f.complete ? "Nível concluído" : f.next ? `Próximo: ${esc(f.next.title)}` : "Adicione a primeira etapa"}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>${stepsBlock(k, f)}</div>`; }
+function openDetail(id) { const k = getSk(id); if (k) openModal(detailHtml(k), { wide: true }); }
+actions.skOpen = el => openDetail(el.dataset.id);
+function refreshDetail() {
+  if (!detailOpen()) return; const k = getSk($("skm").dataset.id); if (!k) { closeModal(); return; }
+  const md = $("md"), top = md.scrollTop, ae = document.activeElement, keep = ae && md.contains(ae) && ae.id ? { id: ae.id, v: ae.value, s: ae.selectionStart } : null, rep = $("sn-" + k.id)?.value, txt = $("st-" + k.id)?.value;
+  md.innerHTML = detailHtml(k); md.scrollTop = top;
+  if ($("st-" + k.id) && txt) $("st-" + k.id).value = txt; if ($("sn-" + k.id) && rep) $("sn-" + k.id).value = rep;
+  if (keep && $(keep.id) && !matchMedia("(pointer:coarse)").matches) { const n = $(keep.id); n.focus({ preventScroll: true }); try { n.setSelectionRange(keep.s, keep.s); } catch (e) {} }
 }
 changes.stepChk = el => toggleStep(el.dataset.sk, el.dataset.id);
 let stDel = null;
+const backTo = () => { const id = stDel?.back && stDel.sk; stDel = null; if (id) openDetail(id); else closeModal(); };
 actions.stepDel = el => {
-  const k = getSk(el.dataset.sk), t = k?.steps.find(x => x.id === el.dataset.id); if (!t) return; stDel = { sk: k.id, id: t.id };
+  const k = getSk(el.dataset.sk), t = k?.steps.find(x => x.id === el.dataset.id); if (!t) return; stDel = { sk: k.id, id: t.id, back: detailOpen() };
   openModal(mh("Excluir esta etapa?", esc(k.name)) + `<p class="muted" style="margin:0 0 14px;line-height:1.45">“${esc(t.title)}”${t.need > 1 ? ` (${t.count} de ${t.need} feitas)` : ""}<br>Isso não pode ser desfeito.</p>
-    <div class="acts"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="stepDelYes">${ic("trash")}Excluir etapa</button></div>`);
+    <div class="acts"><button class="btn gh" data-a="stepDelNo">Cancelar</button><button class="btn pr" data-a="stepDelYes">${ic("trash")}Excluir etapa</button></div>`);
 };
-actions.stepDelYes = () => { if (stDel) deleteStep(stDel.sk, stDel.id); stDel = null; closeModal(); toast("Etapa excluída"); };
+actions.stepDelNo = backTo;
+actions.stepDelYes = () => { if (stDel) deleteStep(stDel.sk, stDel.id); backTo(); toast("Etapa excluída"); };
 actions.stepAdd = el => { const inp = $("st-" + el.dataset.id), t = inp.value.trim(); if (!t) { inp.focus(); return; } addStep(el.dataset.id, t, Number($("sn-" + el.dataset.id)?.value) || 1); if (!matchMedia("(pointer:coarse)").matches) $("st-" + el.dataset.id)?.focus(); };
 actions.stepBump = el => bumpStep(el.dataset.sk, el.dataset.id, 1);
 actions.stepUndo = el => bumpStep(el.dataset.sk, el.dataset.id, -1);
@@ -56,16 +86,18 @@ actions.skUp = el => { const k = getSk(el.dataset.id), f = skillInfo(k); levelUp
 addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id?.startsWith("st-")) { e.preventDefault(); actions.stepAdd({ dataset: { id: e.target.dataset.sk } }); } });
 actions.skNew = () => openSkill(null);
 actions.skEdit = el => openSkill(getSk(el.dataset.id));
+let skBack = null;
 function openSkill(k) {
-  skEd = k?.id || null;
+  skEd = k?.id || null; skBack = k && detailOpen() ? k.id : null;
   openModal(mh(k ? "Editar habilidade" : "Nova habilidade", "O que você quer melhorar?") +
     `<label class="lb">Nome<input class="inp" id="sk-n" maxlength="40" value="${esc(k?.name || "")}" placeholder="Ex.: Direção de moto"></label>
      <label class="lb">Nível atual<select class="inp" id="sk-s"><option value="">Automático (pelo progresso)</option>${STAGES.map(x => `<option ${k?.stage === x ? "selected" : ""}>${x}</option>`).join("")}</select></label><div class="err" id="sk-e" role="alert"></div>
-     <div class="acts" id="sk-a"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="skSave">Salvar</button></div>${k ? `<div class="acts"><button class="btn dg gh" data-a="skDel">${ic("trash")}Excluir habilidade</button></div>` : ""}
+     <div class="acts" id="sk-a"><button class="btn gh" data-a="skEditNo">Cancelar</button><button class="btn pr" data-a="skSave">Salvar</button></div>${k ? `<div class="acts"><button class="btn dg gh" data-a="skDel">${ic("trash")}Excluir habilidade</button></div>` : ""}
      <div class="acts" id="sk-c" hidden><span class="muted" style="align-self:center;flex:2">Excluir e perder as etapas?</span><button class="btn" data-a="skDelNo">Não</button><button class="btn pr" data-a="skDelYes">Excluir</button></div>`);
 }
-actions.skSave = () => { const n = $("sk-n").value.trim(); if (!n) { $("sk-e").textContent = "Dê um nome à habilidade."; $("sk-n").focus(); return; } const st = $("sk-s").value || null; if (skEd) updateSkill(skEd, n, st); else addSkill(n, st); closeModal(); toast("Habilidade salva"); };
+actions.skEditNo = () => { const id = skBack; skBack = null; if (id) openDetail(id); else closeModal(); };
+actions.skSave = () => { const n = $("sk-n").value.trim(); if (!n) { $("sk-e").textContent = "Dê um nome à habilidade."; $("sk-n").focus(); return; } const st = $("sk-s").value || null; if (skEd) updateSkill(skEd, n, st); else addSkill(n, st); const id = skBack; skBack = null; if (id) openDetail(id); else closeModal(); toast("Habilidade salva"); };
 actions.skDel = () => { $("sk-a").hidden = true; $("sk-c").hidden = false; };
 actions.skDelNo = () => { $("sk-c").hidden = true; $("sk-a").hidden = false; };
-actions.skDelYes = () => { deleteSkill(skEd); closeModal(); toast("Habilidade excluída"); };
+actions.skDelYes = () => { deleteSkill(skEd); skBack = null; closeModal(); toast("Habilidade excluída"); };
 addEventListener("keydown", e => { if (e.key === "Enter" && e.target.id === "sk-n") { e.preventDefault(); actions.skSave(); } });
