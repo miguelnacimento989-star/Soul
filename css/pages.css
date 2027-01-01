@@ -600,3 +600,30 @@ body.dg-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .skc-f svg{width:16px;height:16px;fill:none;stroke:currentColor;stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round;transition:transform .2s}.skc:hover .skc-f svg{transform:translateX(3px)}
 .skm-sum{display:flex;align-items:center;gap:14px;margin-bottom:10px}.skm-sum .skc-ring{width:50px;height:50px}.skm-t{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
 #md .stl{max-height:none;overflow:visible}
+
+/* Ícones das habilidades */
+.sk-ic{flex:none;width:36px;height:36px;border-radius:12px;display:grid;place-items:center;background:var(--amb-s);border:1px solid var(--amb-b);color:var(--amb)}
+.sk-ic svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round}
+.skc .sk-ic{position:absolute;top:16px;right:16px}.skc.ok .sk-ic{background:var(--ok-s);border-color:rgba(120,210,140,.3);color:var(--ok)}
+.skc-t{padding-right:40px}
+.sk-ti{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.sk-ti .sk-ic{width:32px;height:32px;border-radius:10px}
+.skm-sum .sk-ic{display:none}
+
+.sk-hn{display:flex;align-items:center;gap:8px;min-width:0;flex:1}.sk-hn b{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.sklist .sk-ic{width:26px;height:26px;border-radius:9px}.sklist .sk-ic svg{width:15px;height:15px}
+/* Telas baixas com o painel cheio: mais compacto para caber sem rolagem */
+@media(min-width:1101px) and (max-height:920px){
+  .ov-grid .rlist2 li:nth-child(n+3){display:none}
+  .ov-grid .water .wn{display:none}
+  .ov-grid .sklist{gap:8px}.ov-grid .sklist .sk-ic{width:22px;height:22px}
+  .ov-grid .card-f{display:none}
+  .ov-grid .hero{gap:9px}.ov-grid .hero-title{font-size:22px}.ov-grid .hero .ico.lg{width:46px;height:46px}.ov-grid .hero-act .btn{height:38px}
+}
+@media(min-width:1101px) and (max-height:720px){
+  .ov-grid .hero-ft{display:none}.ov-grid .hero-title{font-size:19px;-webkit-line-clamp:1}.ov-grid .hero-time{margin-top:1px;font-size:12px}.ov-grid .hero .ico.lg{width:38px;height:38px}.ov-grid .hero-act .btn{height:34px;padding:0 18px}
+  .ov-grid .hero-nx{display:none}
+}
+@media(min-width:1101px) and (max-height:720px){
+  .ov-grid .rlist2 li:nth-child(n+2){display:none}
+  .ov-grid .water .cup{height:30px}.ov-grid .water .w-big{font-size:26px}
+}

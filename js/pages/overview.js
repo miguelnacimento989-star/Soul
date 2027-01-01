@@ -129,7 +129,7 @@ function SkillsCard() {
   if (!state.skills.length) return `<article class="card skills">${head(0)}<div class="empty c"><div class="ico">${ic("medal")}</div><b>Evolua suas habilidades</b><span>Crie etapas e acompanhe seu nível.</span><a class="btn pr sm" href="#habilidades">${ic("plus")}Criar habilidade</a></div></article>`;
   const list = state.skills.slice(0, 2);
   return `<article class="card skills">${head(1)}<ul class="sklist">${list.map(k => { const f = skillInfo(k), pl = ovFrom("lv:" + k.id, f.lv, -1), fxk = ovFxTake("sk:" + k.id);
-    return `<li class="${fxk ? "fx" : ""} ${pl >= 0 && f.lv > pl ? "up" : ""}"><div class="sk-h"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></div>${lvBar(f.lv, pl)}
+    return `<li class="${fxk ? "fx" : ""} ${pl >= 0 && f.lv > pl ? "up" : ""}"><div class="sk-h"><span class="sk-hn">${skIc(k)}<b title="${esc(k.name)}">${esc(k.name)}</b></span><span class="lvl">${f.label}</span></div>${lvBar(f.lv, pl)}
       ${f.next ? `<div class="sk-n"><button class="tick sq" data-a="stepToggle" data-sk="${k.id}" data-id="${f.next.id}" aria-pressed="false" aria-label="Concluir etapa: ${esc(f.next.title)}"></button><span title="${esc(f.next.title)}">${esc(f.next.title)}${f.next.need > 1 ? ` <small class="muted num">${f.next.count}/${f.next.need}</small>` : ""}</span></div>` : `<div class="sk-n muted small">${f.total ? `Nível ${esc(f.label)} concluído` : "Defina as etapas na página da habilidade"}</div>`}</li>`; }).join("")}</ul>
     ${state.skills.length > 2 ? `<div class="card-f small"><span class="muted">+${state.skills.length - 2} ${state.skills.length - 2 === 1 ? "habilidade" : "habilidades"}</span></div>` : ""}</article>`;
 }

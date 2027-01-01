@@ -10,7 +10,7 @@ const SK_TPL = [
 ];
 const norm = x => String(x).toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").trim();
 const tplMissing = () => SK_TPL.some(t => { const k = state.skills.find(x => norm(x.name) === norm(t.name) || (t.name === "Culinária básica" && norm(x.name).startsWith("culin"))); return !k || t.steps.some(([ti]) => !k.steps.some(y => norm(y.title) === norm(ti))); });
-const tplBanner = () => !localStorage.getItem("soul.sktpl") && tplMissing() ? `<div class="card sk-tpl"><div><b>Habilidades prontas para você</b><span>Direção de moto e de carro (Básico), Inglês (Intermediário) e Culinária (Básico), com 8 etapas cada, misturando teoria e prática. Não apaga nada do que você já criou.</span></div><button class="btn pr sm" data-a="skTplApply">${ic("plus")}Adicionar</button></div>` : "";
+const tplBanner = () => !(typeof meta !== "undefined" && meta.demo) && !localStorage.getItem("soul.sktpl") && tplMissing() ? `<div class="card sk-tpl"><div><b>Habilidades prontas para você</b><span>Direção de moto e de carro (Básico), Inglês (Intermediário) e Culinária (Básico), com 8 etapas cada, misturando teoria e prática. Não apaga nada do que você já criou.</span></div><button class="btn pr sm" data-a="skTplApply">${ic("plus")}Adicionar</button></div>` : "";
 actions.skTplApply = () => {
   commit(s => { SK_TPL.forEach(t => {
     let k = s.skills.find(x => norm(x.name) === norm(t.name) || (t.name === "Culinária básica" && norm(x.name).startsWith("culin")));
@@ -30,6 +30,10 @@ function skTplCleanOnce() {
 }
 
 /* Duas visualizações: "cards" (padrão; blocos compactos que abrem uma janela com as etapas) e "list" (visão geral, tudo aberto). */
+/* Ícone da habilidade, escolhido pelo nome */
+const SK_ICONS = [[/moto|motocicleta/, "moto"], [/carro|autom[oó]vel|dire[cç][aã]o|habilita|cnh|dirig/, "car"], [/ingl|espanhol|franc|alem|idioma|l[ií]ngua|japon|italian/, "globe"], [/culin|cozinh|receita|chef|comida|gastron/, "utensils"], [/viol|guitar|piano|music|m[uú]sica|canto|bateria|instrument/, "music"], [/foto|v[ií]deo|edi[cç]|cine|filmag/, "camera"], [/financ|dinheiro|invest|or[cç]amento|poupan|econom/, "coins"], [/mec[aâ]nic|conserto|reparo|el[eé]tric|manuten/, "wrench"], [/primeiros socorros|socorro|sa[uú]de|enferm|rcp/, "cross"], [/program|c[oó]digo|dev|python|javascript|site|excel|planilha/, "code"], [/orat[oó]ria|falar|apresent|p[uú]blico|comunica/, "mic"], [/corrida|correr|nata|pedal|bike|ciclis|caminh/, "run"], [/muscul|treino|academia|for[cç]a/, "dumbbell"], [/leitura|ler |livro/, "book"], [/medit|yoga|alongament|mobilidade/, "moon"], [/organiz|produtiv|planej|gest[aã]o/, "tasks"], [/negoc|empresa|trabalh|carreira|vendas/, "briefcase"]];
+const skIcon = k => { const t = " " + String(k.name).toLowerCase() + " "; const h = SK_ICONS.find(([re]) => re.test(t)); if (h) return h[1]; const pool = ["spark", "star", "bulb", "flag", "medal"]; let x = 0; for (const c of String(k.id)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return pool[x % pool.length]; };
+const skIc = k => `<span class="sk-ic" aria-hidden="true">${ic(skIcon(k))}</span>`;
 const skView = () => localStorage.getItem("soul.skview") === "list" ? "list" : "cards";
 actions.skViewSet = el => { localStorage.setItem("soul.skview", el.dataset.v === "list" ? "list" : "cards"); renderSkills(); };
 const stepsBlock = (k, f) => `<ul class="stl">${f.cur.map(t => `<li class="${t.done ? "done" : ""}">${t.need > 1 ? `<button class="rep ${t.done ? "ok" : ""}" data-a="stepBump" data-sk="${k.id}" data-id="${t.id}" aria-label="Registrar uma vez: ${esc(t.title)} (${t.count} de ${t.need})">${t.done ? ic("check") : `<b class="num">${t.count}/${t.need}</b>`}</button>` : `<label class="ck"><input type="checkbox" data-c="stepChk" data-sk="${k.id}" data-id="${t.id}" ${t.done ? "checked" : ""} aria-label="${esc(t.title)}"></label>`}<span title="${esc(t.title)}">${esc(t.title)}${t.need > 1 ? ` <small class="muted num">${t.done ? `${t.need}× feito` : `faça ${t.need}×`}</small>` : ""}</span>${t.need > 1 && (t.count > 0 || t.done) ? `<button class="x sm" data-a="stepUndo" data-sk="${k.id}" data-id="${t.id}" aria-label="Desfazer uma vez">−</button>` : ""}<button class="x sm" data-a="stepDel" data-sk="${k.id}" data-id="${t.id}" aria-label="Remover etapa">${ic("close")}</button></li>`).join("")}</ul>
@@ -39,13 +43,13 @@ const stepsBlock = (k, f) => `<ul class="stl">${f.cur.map(t => `<li class="${t.d
 const nextPill = f => f.next ? `<span class="eyebrow">Próximo passo</span><b>${esc(f.next.title)}</b>${f.next.need > 1 ? `<small class="num">${f.next.count}/${f.next.need} feitas</small>` : ""}` : f.total ? `<span class="eyebrow">Nível ${esc(f.label)}</span><b>Todas as etapas concluídas</b>` : `<span class="eyebrow">Comece aqui</span><b>Adicione a primeira etapa</b>`;
 const ringHtml = f => `<span class="skc-ring ${f.complete ? "ok" : ""}" style="--p:${f.pct}"><b class="num">${f.complete ? ic("check") : `${f.pct}<i>%</i>`}</b></span>`;
 function listCard(k) { const f = skillInfo(k);
-  return `<article class="card sk" id="sk-${k.id}"><div class="sk-top"><div class="sk-ti"><h3 title="${esc(k.name)}">${esc(k.name)}</h3><span class="lvl">${f.label}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>
+  return `<article class="card sk" id="sk-${k.id}"><div class="sk-top"><div class="sk-ti">${skIc(k)}<h3 title="${esc(k.name)}">${esc(k.name)}</h3><span class="lvl">${f.label}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>
       <div class="sk-lv">${lvBar(f.lv)}<span class="small muted num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</span></div>
       <div class="sk-next ${f.complete ? "ok" : ""}">${nextPill(f)}</div>
       ${stepsBlock(k, f)}</article>`; }
 function blockCard(k) { const f = skillInfo(k);
   return `<button class="card skc ${f.complete ? "ok" : ""}" data-a="skOpen" data-id="${k.id}" aria-label="Abrir etapas de ${esc(k.name)}">
-      <span class="skc-h">${ringHtml(f)}<span class="skc-t"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></span></span>
+      ${skIc(k)}<span class="skc-h">${ringHtml(f)}<span class="skc-t"><b title="${esc(k.name)}">${esc(k.name)}</b><span class="lvl">${f.label}</span></span></span>
       <span class="skc-c num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}${f.past ? ` · +${f.past} antigas` : ""}</span>
       <span class="skc-n">${nextPill(f)}</span>
       <span class="skc-f">Ver etapas ${ic("chev")}</span></button>`; }
@@ -59,7 +63,7 @@ function renderSkills() {
 /* Janela de detalhe: todas as etapas da habilidade (concluir, repetições, adicionar, subir de nível) */
 const detailOpen = () => modalOpen() && !!$("skm");
 function detailHtml(k) { const f = skillInfo(k);
-  return mh(k.name, f.label) + `<div id="skm" data-id="${k.id}"><div class="skm-sum">${ringHtml(f)}<div class="skm-t"><b class="num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</b><span class="muted small">${f.complete ? "Nível concluído" : f.next ? `Próximo: ${esc(f.next.title)}` : "Adicione a primeira etapa"}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>${stepsBlock(k, f)}</div>`; }
+  return mh(k.name, f.label) + `<div id="skm" data-id="${k.id}"><div class="skm-sum">${skIc(k)}${ringHtml(f)}<div class="skm-t"><b class="num">${f.total ? `${f.done} de ${f.total} etapas` : "sem etapas"}</b><span class="muted small">${f.complete ? "Nível concluído" : f.next ? `Próximo: ${esc(f.next.title)}` : "Adicione a primeira etapa"}</span></div><button class="x sm" data-a="skEdit" data-id="${k.id}" aria-label="Editar ${esc(k.name)}">${ic("pen")}</button></div>${stepsBlock(k, f)}</div>`; }
 function openDetail(id) { const k = getSk(id); if (k) openModal(detailHtml(k), { wide: true }); }
 actions.skOpen = el => openDetail(el.dataset.id);
 function refreshDetail() {
