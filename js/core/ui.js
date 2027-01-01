@@ -73,8 +73,19 @@ function openModal(html, o = {}) {
   lastFocus = document.activeElement; const md = $("md");
   md.removeAttribute("data-sync"); md.className = "md" + (o.wide ? " wide" : ""); md.setAttribute("aria-labelledby", "mtitle"); md.innerHTML = html;
   $("ov").classList.add("on"); document.body.classList.add("lock");
-  (md.querySelector("[autofocus]") || md.querySelector("input:not([type=hidden]),textarea,select,button:not(.x)") || md.querySelector("button"))?.focus();
+  if (matchMedia("(pointer:coarse)").matches) { md.tabIndex = -1; md.focus({ preventScroll: true }); }   // celular: não abre o teclado sozinho (ele empurrava a janela para fora da tela)
+  else (md.querySelector("[autofocus]") || md.querySelector("input:not([type=hidden]),textarea,select,button:not(.x)") || md.querySelector("button"))?.focus();
 }
+/* Teclado do celular: a janela acompanha a área realmente visível (visualViewport) e o campo em foco é trazido para dentro dela. */
+(function vvFit() {
+  const vv = window.visualViewport, root = document.documentElement; if (!vv) return;
+  const fit = () => { root.style.setProperty("--vvh", vv.height + "px"); root.style.setProperty("--vvt", vv.offsetTop + "px"); };
+  vv.addEventListener("resize", fit); vv.addEventListener("scroll", fit); fit();
+  document.addEventListener("focusin", e => {
+    const t = e.target; if (!t.matches?.("input,textarea,select") || !t.closest("#md")) return;
+    setTimeout(() => { const md = $("md"), r = t.getBoundingClientRect(), m = md.getBoundingClientRect(); if (r.bottom > m.bottom - 12 || r.top < m.top + 12) md.scrollTop += r.top - m.top - m.height / 3; }, 320);
+  });
+})();
 function closeModal() {
   if (!$("ov").classList.contains("on")) return;
   $("ov").classList.remove("on"); document.body.classList.remove("lock"); lastFocus?.focus?.(); lastFocus = null;

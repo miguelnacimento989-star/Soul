@@ -44,3 +44,14 @@ button,a,label,select,[data-a],[role=button]{touch-action:manipulation}
 .sht[data-d="6"] :is(th,td):not(:first-child):not(:nth-child(8)){display:none}
 }
 @media(max-width:760px){.rpz{display:block}.sw.pzd{display:none}}
+@media(max-width:760px){
+  /* janela e teclado: o fundo escuro e a folha ocupam só a área visível acima do teclado */
+  .ov{inset:auto;left:0;right:0;top:var(--vvt,0px);height:var(--vvh,100dvh)}
+  .md,.md.wide{max-height:calc(var(--vvh,100dvh) - 16px)}
+  /* Rotina (dia): linhas vazias viram um convite para adicionar, sem linhas laranja soltas */
+  .sht .c.tdy,.sht .c.lt{box-shadow:none}
+  .c.e{background:none}
+  .c.e .ct{display:flex;place-items:initial;align-items:center;justify-content:flex-start;gap:10px;width:100%;height:100%;min-height:54px;padding:0 14px!important;color:var(--dim)!important;font-size:13.5px!important;font-weight:600}
+  .c.e .ct::after{content:"Adicionar atividade"}
+  .sht tbody tr>*{border-color:var(--line)}
+}

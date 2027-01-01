@@ -18,7 +18,7 @@ function renderRoutine() {
     <div class="card rbar"><div class="wk2"><div><small>Semana selecionada</small><b>${range}</b></div>${dirty ? `<span class="pill am"><i></i>Alterações pendentes</span>` : ""}</div>
       <div class="ba"><button class="btn gh sm" data-a="rtCancel" ${dirty ? "" : "disabled"}>Cancelar</button><button class="btn pr sm" data-a="rtSave" ${dirty ? "" : "disabled"}>Salvar alterações</button></div></div>
     <div class="card" style="padding:10px"><div class="rdy" role="tablist" aria-label="Dia da semana">${days.map((d, i) => `<button class="${i === sel ? "on" : ""}${iso(d) === tk ? " td" : ""}" role="tab" aria-selected="${i === sel}" data-a="rtDay" data-i="${i}">${DAYS[i].slice(0, 3)}<b>${d.getDate()}</b></button>`).join("")}</div><div class="sw"><table class="sht" data-d="${sel}"><thead><tr><th scope="col">Horários</th>${days.map((d, i) => `<th scope="col" class="${iso(d) === tk ? "t" : ""}">${DAYS[i]}<b>${d.getDate()}</b></th>`).join("")}</tr></thead><tbody>${body}</tbody></table></div></div></div>
-    <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${pausesHtml()}${sideHtml(at, R)}</aside></div>`;
+    <aside class="side2"><div class="card mc" id="mc">${calHtml(at)}</div>${sideHtml(at, R)}</aside></div>`;
   $("nav-rotina-semanal")?.toggleAttribute("data-pend", dirty);
   if (renderRoutine.f) { document.querySelector(`[data-k="${renderRoutine.f}"]`)?.focus(); renderRoutine.f = null; }
 }
@@ -37,6 +37,7 @@ function sideHtml(at, R) {
     <div class="card"><h2>Resumo de ${monthName(rCal.y, rCal.m)} ${ic("cal")}</h2><div class="sl"><span>Planejadas</span><b class="num">${mo.planned}</b></div><div class="sl"><span>Concluídas</span><b class="num">${mo.done}</b></div><div class="sl"><span>Semana</span><b>${weekRange(rWs)}</b></div><div class="sl"><span>Progresso do mês</span><b class="num">${pc(mo.done, mo.planned)}%</b></div>${bar(pc(mo.done, mo.planned))}</div>`;
 }
 const fmtPz = p => { const a = pd(p.from), b = pd(p.to), f = d => d.toLocaleDateString("pt-BR", { day: "numeric", month: "short" }).replace(".", ""); return p.from < "2001-01-01" ? `até ${f(b)} de ${b.getFullYear()}` : p.from === p.to ? `${f(a)} de ${a.getFullYear()}` : `${f(a)} – ${f(b)} de ${b.getFullYear()}`; };
+/* O cartão "Pausas da rotina" está escondido da tela (as pausas continuam valendo); para mostrar de novo, coloque ${pausesHtml()} antes de sideHtml no render. */
 function pausesHtml() {
   const ps = (state.routine.pauses || []).slice().sort((a, b) => a.from < b.from ? -1 : 1);
   return `<div class="card"><h2>Pausas da rotina ${ic("cal")}</h2><p class="hint" style="margin:6px 0 10px">Estes períodos não seguem o modelo semanal: ficam vazios. Se você adicionar uma atividade num deles, ela vale só para aquele dia.</p>

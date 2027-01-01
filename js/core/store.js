@@ -78,7 +78,7 @@ function sanitize(raw) {
   const goals = (Array.isArray(o.goals) ? o.goals : []).filter(g => g && isStr(g.id) && isStr(g.title) && g.title.trim() && isDate(g.week)).map(g => {
     const isNew = Number(g.target) > 0; // metas antigas (progresso 0–100%) viram "x de 100 %"
     const target = isNew ? r1(+g.target) : 100, value = isNew ? r1(Math.max(0, +g.value || 0)) : (g.status === "done" ? 100 : Math.min(100, num(g.progress, 0) ?? 0));
-    return { id: g.id, title: g.title.trim().slice(0, 60), week: g.week, target, unit: isNew ? (isStr(g.unit) ? g.unit.trim().slice(0, 14) : "") : "%", step: Number(g.step) > 0 ? r1(+g.step) : 1, value, doneAt: isDate(g.doneAt) ? g.doneAt : null };
+    return { id: g.id, title: g.title.trim().slice(0, 60), week: g.week, target, unit: isNew ? (isStr(g.unit) ? g.unit.trim().slice(0, 14) : "") : "%", step: Number(g.step) > 0 ? r1(+g.step) : 1, value, doneAt: isDate(g.doneAt) ? g.doneAt : null, auto: g.auto === "water" ? "water" : null };
   });
   const skills = (Array.isArray(o.skills) ? o.skills : []).filter(k => k && isStr(k.id) && isStr(k.name) && k.name.trim()).map(k => ({
     id: k.id, name: k.name.trim().slice(0, 40), created: isDate(k.created) ? k.created : iso(now()),

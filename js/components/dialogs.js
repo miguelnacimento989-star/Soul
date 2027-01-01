@@ -26,20 +26,21 @@ addEventListener("keydown", e => { // atalho "N" para captura rápida fora de ca
 
 /* ---------- Metas da semana (até 3, números simples) ---------- */
 let goalEd = null;
-const GOAL_EX = [["Exercício", "Fazer exercício", 3, "vezes", 1], ["Leitura", "Ler", 30, "páginas", 10], ["Estudo", "Estudar", 3, "h", 0.5]];
+const GOAL_EX = [["Exercício", "Fazer exercício", 3, "vezes", 1], ["Leitura", "Ler", 30, "páginas", 10], ["Estudo", "Estudar", 3, "h", 0.5], ["Água", "Beber água", 0, "copos", 1, "water"]];
 function openGoal(g) {
-  goalEd = { id: g?.id || null, week: g?.week || iso(weekStart(now())) };
+  goalEd = { id: g?.id || null, week: g?.week || iso(weekStart(now())), auto: g?.auto || null };
   openModal(mh(g ? "Editar meta" : "Nova meta", "Algo simples que você quer bater nesta semana") +
     (g ? "" : `<div class="tabs" role="group" aria-label="Exemplos">${GOAL_EX.map((x, i) => `<button class="tab" data-a="goalEx" data-i="${i}">${x[0]}</button>`).join("")}</div>`) +
     `<label class="lb">Meta<input class="inp" id="g-t" maxlength="60" value="${esc(g?.title || "")}" placeholder="Ex.: Correr ou fazer cardio" autofocus></label>
      <div class="two"><label class="lb">Quanto<input class="inp num" id="g-n" inputmode="decimal" value="${g ? fmtN(g.target) : ""}" placeholder="3"></label><label class="lb">Unidade<input class="inp" id="g-u" maxlength="14" value="${esc(g?.unit || "")}" placeholder="vezes, páginas, h"></label></div>
-     <div class="two"><label class="lb">Cada toque no + soma<input class="inp num" id="g-s" inputmode="decimal" value="${g ? fmtN(g.step) : "1"}"></label>${g ? `<label class="lb">Feito até agora<input class="inp num" id="g-v" inputmode="decimal" value="${fmtN(g.value)}"></label>` : ""}</div>
+     <div class="two"><label class="lb">Cada toque no + soma<input class="inp num" id="g-s" inputmode="decimal" value="${g ? fmtN(g.step) : "1"}"></label>${g && !g.auto ? `<label class="lb">Feito até agora<input class="inp num" id="g-v" inputmode="decimal" value="${fmtN(g.value)}"></label>` : ""}</div>
+     <div class="hint" id="g-auto" ${g?.auto ? "" : "hidden"}>Meta automática: conta sozinha os copos que você registra no widget de Água.</div>
      <div class="err" id="g-e" role="alert"></div>
      <div class="acts" id="g-a"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="goalSave">Salvar</button></div>${g ? `<div class="acts"><button class="btn dg gh" data-a="goalDel">${ic("trash")}Excluir meta</button></div>` : ""}
      <div class="acts" id="g-c" hidden><span class="muted" style="align-self:center;flex:2">Excluir esta meta?</span><button class="btn" data-a="goalDelNo">Não</button><button class="btn pr" data-a="goalDelYes">Excluir</button></div>`);
 }
 const numIn = v => Number(String(v).trim().replace(",", "."));
-actions.goalEx = el => { const x = GOAL_EX[+el.dataset.i]; $("g-t").value = x[1]; $("g-n").value = fmtN(x[2]); $("g-u").value = x[3]; $("g-s").value = fmtN(x[4]); };
+actions.goalEx = el => { const x = GOAL_EX[+el.dataset.i]; goalEd.auto = x[5] || null; $("g-auto").hidden = !goalEd.auto; const tg = x[5] === "water" ? waterCfg().cups * 7 : x[2]; $("g-t").value = x[1]; $("g-n").value = fmtN(tg); $("g-u").value = x[3]; $("g-s").value = fmtN(x[4]); };
 actions.goalNew = () => { if (goalsOf(weekStart(now())).length >= 3) { toast("Máximo de 3 metas por semana", true); return; } openGoal(null); };
 actions.goalEdit = el => { const g = state.goals.find(x => x.id === el.dataset.id); if (g) openGoal(g); };
 actions.goalSave = () => {
@@ -48,7 +49,7 @@ actions.goalSave = () => {
   if (!(n > 0) || n > 9999) { e.textContent = "Informe quanto quer alcançar (maior que zero)."; $("g-n").focus(); return; }
   if (!(st > 0) || st > n) { e.textContent = "O valor do toque deve ser maior que zero e não passar da meta."; $("g-s").focus(); return; }
   if (!(v >= 0)) { e.textContent = "O valor feito não pode ser negativo."; return; }
-  const d = { title: t, target: r1(n), unit: $("g-u").value.trim(), step: r1(st) };
+  const d = { title: t, target: r1(n), unit: $("g-u").value.trim(), step: r1(st), auto: goalEd.auto };
   if (goalEd.id) updateGoal(goalEd.id, { ...d, value: r1(v) }); else if (!addGoal({ ...d, week: goalEd.week })) { e.textContent = "Esta semana já tem 3 metas."; return; }
   closeModal(); toast("Meta salva");
 };
