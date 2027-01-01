@@ -28,7 +28,13 @@ addEventListener("keydown", e => { // atalho "N" para captura rápida fora de ca
 let goalEd = null;
 const GOAL_EX = [["Exercício", "Fazer exercício", 3, "vezes", 1, null], ["Leitura", "Ler", 30, "páginas", 10, null], ["Estudo", "Estudar", 3, "h", 0.5, null], ["Meditar", "Meditar", 5, "dias", 1, null],
   ["Cardio · automática", "Cardio", 3, "vezes", 1, "cardio"], ["Água · automática", "Beber água", 0, "copos", 1, "water"], ["Treinos · automática", "Treinar", 4, "dias", 1, "workout"], ["Leitura · automática", "Ler", 60, "páginas", 1, "read"]];
-const goalIcon = g => ({ water: "drop", workout: "dumbbell", cardio: "run", read: "book" }[g.auto] || "target");
+/* Ícone da meta: pela contagem automática; senão, por palavras do nome; senão, um ícone variado (estável por meta) */
+const GOAL_ICONS = [[/cardio|corr|pedal|bike|bici|caminh|nad|trote/, "run"], [/estud|curso|aula|ingl|idioma|faculd|prova/, "bulb"], [/ler|leitur|livro|p[aá]gina/, "book"], [/[aá]gua|beb|hidrat/, "drop"], [/treino|muscul|academia|for[cç]a|peso/, "dumbbell"], [/medit|respir|relax|descans|dormir|sono/, "moon"], [/trabalh|projeto|reuni|cliente|neg[oó]cio/, "briefcase"], [/sa[uú]de|m[eé]dic|dieta|aliment|comer/, "heart"], [/escrev|di[aá]rio|anot|journal/, "pen"], [/organiz|limp|arrum|tarefa/, "tasks"]];
+const goalIcon = g => {
+  const byAuto = { water: "drop", workout: "dumbbell", cardio: "run", read: "book" }[g.auto]; if (byAuto) return byAuto;
+  const t = String(g.title || "").toLowerCase(), hit = GOAL_ICONS.find(([re]) => re.test(t)); if (hit) return hit[1];
+  const pool = ["star", "flag", "spark", "target"]; let h = 0; for (const c of String(g.id)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return pool[h % pool.length];
+};
 actions.goalTplSet = () => { const gs = goalsOf(weekStart(now())); if (!gs.length) return; commit(s => { s.goalTpl = gs.slice(0, MAXG).map(g => ({ title: g.title, target: g.target, unit: g.unit, step: g.step, auto: g.auto })); s.goalTplWeek = iso(weekStart(now())); }); toast("Pronto: estas metas se repetem toda semana"); };
 actions.goalTplApply = () => { const k = iso(weekStart(now())); commit(s => { const have = new Set(s.goals.filter(g => g.week === k).map(g => g.title)); let n = s.goals.filter(g => g.week === k).length; s.goalTpl.forEach((t, i) => { if (have.has(t.title) || n >= MAXG) return; n++; s.goals.push({ id: `gt-${k}-${i}`, title: t.title, week: k, target: t.target, unit: t.unit, step: t.step, value: 0, doneAt: null, auto: t.auto }); }); }); toast("Metas fixas adicionadas a esta semana"); };
 actions.goalTplOff = () => { commit(s => { s.goalTpl = []; }); toast("Metas fixas desligadas"); };
