@@ -554,3 +554,15 @@ body.dg-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
   .ov-grid .water .w-msg{display:none}.ov-grid .water .w-top{margin-bottom:2px}.ov-grid .water .cups{margin-top:4px}
   .ov-grid>.card{padding:10px 14px}
 }
+
+/* Etapas: coluna da esquerda com largura fixa (caixa e contador alinhados) e sem rolagem dupla no celular */
+.stl{overflow-x:hidden}
+.stl li>.ck,.stl li>.rep{flex:none;width:46px;justify-content:center;justify-items:center}
+.stl li>.rep{min-width:0;padding:0}
+.stl li>span{min-width:0}
+@media(max-width:760px),(hover:none){
+  .stl{max-height:none;overflow:visible;overscroll-behavior:auto}
+  .stl li{gap:10px;padding:11px 0}
+  .stl .x{opacity:.8;flex:none}
+  .sk{overflow:hidden}
+}
