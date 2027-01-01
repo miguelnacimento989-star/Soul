@@ -75,7 +75,7 @@ function initPwa() {
 
 (function init() {
 
-  load(); applyAvatar(); renderNav(); route(); initPwa(); syncInit();
+  load(); applyGoalTpl(); applyAvatar(); renderNav(); route(); initPwa(); syncInit(); document.addEventListener("visibilitychange", () => { if (!document.hidden) applyGoalTpl(); });
   if (meta.loadNote) toast(meta.loadNote, true);
   else if (meta.migrated) toast("Dados da versão anterior importados. Os originais não foram alterados.");
   coverLoad().then(() => { if (current === "biblioteca" || current === "visao-geral") renderCurrent(); });

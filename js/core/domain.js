@@ -161,10 +161,11 @@ const goalPct = g => Math.min(100, Math.round(g.value / g.target * 100));
 const goalDone = g => g.value >= g.target;
 const fmtN = n => String(r1(n)).replace(".", ",");
 /* Metas automáticas: o valor vem sempre dos registros reais da semana (água, treinos, páginas lidas). */
-const MAXG = 6, AUTO_GOALS = { water: "copos de água registrados", workout: "dias com treino registrado (aba Treinos)", read: "páginas lidas registradas (aba Biblioteca)" };
+const MAXG = 6, AUTO_GOALS = { cardio: "sessões de cardio registradas (aba Treinos)", water: "copos de água registrados", workout: "dias com treino registrado (aba Treinos)", read: "páginas lidas registradas (aba Biblioteca)" };
 function autoVal(s, g) {
   const days = range(pd(g.week), 7).map(iso);
   if (g.auto === "water") return days.reduce((n, k) => n + Math.round((s.water[k] || 0) / s.settings.cupMl), 0);
+  if (g.auto === "cardio") return s.workouts.filter(w => w.kind === "cardio" && days.includes(w.date)).length;
   if (g.auto === "workout") return new Set(s.workouts.filter(w => days.includes(w.date)).map(w => w.date)).size;
   if (g.auto === "read") return s.readingLog.filter(e => days.includes(e.date)).reduce((n, e) => n + e.pages, 0);
   return 0;
@@ -180,10 +181,16 @@ function updateGoal(id, d) { commit(s => { const g = s.goals.find(x => x.id === 
 function bumpGoal(id, delta) {
   const a = state.goals.find(x => x.id === id);
   if (a?.auto === "water") { const k = iso(now()); if (a.week === iso(weekStart(now()))) setWaterCups(k, waterCupsOf(k) + 1); return; }   // o "+" da meta de água registra um copo hoje
-  if (a?.auto === "workout") { location.hash = "#treinos"; return; }   // treinos e leitura são registrados nas próprias abas
+  if (a?.auto === "workout" || a?.auto === "cardio") { location.hash = "#treinos"; return; }   // treinos e leitura são registrados nas próprias abas
   if (a?.auto === "read") { location.hash = "#biblioteca"; return; }
   commit(s => { const g = s.goals.find(x => x.id === id); if (!g) return; g.value = Math.max(0, r1(g.value + delta)); g.doneAt = goalDone(g) ? g.doneAt || iso(now()) : null; }); }
 function deleteGoal(id) { commit(s => { s.goals = s.goals.filter(g => g.id !== id); }); }
+/* Metas fixas: no começo de cada semana, se ela ainda não tem metas, cria as do modelo (uma vez por semana; ids iguais em todos os aparelhos). */
+function applyGoalTpl() {
+  if (meta.demo) return; const ws = weekStart(now()), k = iso(ws);
+  if (!state.goalTpl?.length || state.goalTplWeek === k) return;
+  commit(s => { s.goalTplWeek = k; if (!s.goals.some(g => g.week === k)) s.goalTpl.slice(0, MAXG).forEach((t, i) => s.goals.push({ id: `gt-${k}-${i}`, title: t.title, week: k, target: t.target, unit: t.unit, step: t.step, value: 0, doneAt: null, auto: t.auto })); });
+}
 function repeatGoals(fromWs, toWs) { // copia as metas da semana anterior, com o contador zerado
   const src = goalsOf(fromWs); if (!src.length || goalsOf(toWs).length) return 0;
   commit(s => { src.slice(0, MAXG).forEach(g => s.goals.push({ ...g, id: uid("g"), week: iso(toWs), value: 0, doneAt: null })); }); return src.length;

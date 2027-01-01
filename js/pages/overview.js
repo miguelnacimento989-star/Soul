@@ -50,6 +50,10 @@ function Hero(list, nx, at) {
   return `<article class="card hl hero ${live ? "live" : ""} ${fxh ? "fx-done" : ""}"><div class="hero-top"><span class="eyebrow">${nx?.status === "now" ? "Agora" : "A seguir"}</span>${nx ? `<span class="pill am"><i></i>${STATUS_LABEL[nx.status]}</span>` : ""}</div>${body}${foot}</article>`;
 }
 
+const sameTpl = gs => state.goalTpl.length === gs.length && gs.every((g, i) => { const t = state.goalTpl[i]; return t && t.title === g.title && t.target === g.target && t.unit === g.unit && t.auto === g.auto; });
+const goalTplRow = gs => state.goalTpl?.length
+  ? `<div class="gtpl"><span>${ic("check")} Metas fixas: repetem toda semana</span>${state.goalTpl.some(t => !gs.some(g => g.title === t.title)) && gs.length < MAXG ? `<button data-a="goalTplApply">Adicionar as fixas</button>` : ""}${sameTpl(gs) ? "" : `<button data-a="goalTplSet">Usar as atuais</button>`}<button data-a="goalTplOff">Desligar</button></div>`
+  : `<div class="gtpl"><button data-a="goalTplSet">${ic("plus")} Repetir estas metas toda semana</button></div>`;
 /* ---- 2 · Metas da semana ---- */
 function GoalsCard(at) {
   const ws = weekStart(at), gs = goalsOf(ws), prevN = goalsOf(addDays(ws, -7)).length;
@@ -59,7 +63,7 @@ function GoalsCard(at) {
   return `<article class="card goals">${head}<ul class="glist">${gs.map(g => { const ok = goalDone(g), gf = ovFrom("g:" + g.id, goalPct(g)), fxg = ovFxTake("g:" + g.id), yn = g.target === 1 && !g.unit && !g.auto, left = Math.max(0, r1(g.target - g.value));
     const sub = ok ? "Meta batida" : yn ? "Pendente" : `${fmtN(g.value)} de ${fmtN(g.target)}${g.unit ? " " + esc(g.unit) : ""} · faltam ${fmtN(left)}`;
     return `<li class="${ok ? "done" : ""} ${fxg ? "fx" : ""} ${fxg && ok ? "fx-ok" : ""}"><button class="gbody" data-a="goalEdit" data-id="${g.id}" aria-label="Editar meta: ${esc(g.title)}"><span class="gring" style="--p:${goalPct(g)}">${ic(ok ? "check" : goalIcon(g))}</span><span class="gmain"><span class="g1"><b title="${esc(g.title)}">${esc(g.title)}</b>${g.auto ? `<i class="gauto">auto</i>` : ""}</span><small class="num">${sub}</small><span class="bar ${ok ? "ok" : ""}"><span style="width:${goalPct(g)}%;--from:${gf}%"></span></span></span></button>
-      <button class="x" data-a="goalBump" data-id="${g.id}" aria-label="${g.auto === "water" ? "Registrar um copo de água" : g.auto ? "Abrir para registrar" : `Somar ${fmtN(g.step)} em`}: ${esc(g.title)}">${ic(yn ? "check" : "plus")}</button></li>`; }).join("")}</ul></article>`;
+      <button class="x" data-a="goalBump" data-id="${g.id}" aria-label="${g.auto === "water" ? "Registrar um copo de água" : g.auto ? "Abrir para registrar" : `Somar ${fmtN(g.step)} em`}: ${esc(g.title)}">${ic(yn ? "check" : "plus")}</button></li>`; }).join("")}</ul>${goalTplRow(gs)}</article>`;
 }
 
 /* ---- 3 · Leitura (setas entre os livros em leitura) ---- */

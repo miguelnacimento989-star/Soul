@@ -514,3 +514,6 @@ body.dg-on{-webkit-user-select:none;user-select:none;cursor:grabbing}
 .gmain small{white-space:normal;color:var(--mut);font-size:var(--fs-xs);font-weight:600}
 .glist .bar{height:5px;margin:0}
 .gex{flex-wrap:wrap;overflow:visible;row-gap:8px}
+.gtpl{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:6px 12px;margin-top:10px;font-size:12px;color:var(--dim)}
+.gtpl span{display:inline-flex;align-items:center;gap:6px;color:var(--mut);font-weight:600}.gtpl span svg{color:var(--ok)}
+.gtpl button{background:none;border:0;padding:6px 2px;color:var(--amb);font:700 12px Manrope,system-ui,sans-serif;cursor:pointer;display:inline-flex;align-items:center;gap:6px;min-height:32px}

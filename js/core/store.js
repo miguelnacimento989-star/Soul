@@ -34,11 +34,15 @@ const seedBooks = () => { let n = 0; return Object.entries(SEED).flatMap(([cat, 
 
 /* Períodos em que a rotina fica em pausa (sem atividades): antes do início do uso e recesso de 1 a 3 de janeiro de 2027. Editável na aba Rotina. */
 const defaultPauses = () => [{ id: "p-inicio", from: "2000-01-01", to: "2026-12-31", label: "Antes do início" }, { id: "p-recesso", from: "2027-01-01", to: "2027-01-03", label: "Recesso" }];
+/* Metas fixas de cada semana (editáveis no cartão de metas): cardio 3 vezes, estudar 5 h, ler 30 páginas e beber 45 copos. */
+const defaultGoalTpl = () => [{ title: "Cardio", target: 3, unit: "vezes", step: 1, auto: "cardio" }, { title: "Estudar", target: 5, unit: "h", step: 0.5, auto: null }, { title: "Ler", target: 30, unit: "páginas", step: 1, auto: "read" }, { title: "Beber água", target: 45, unit: "copos", step: 1, auto: "water" }];
 const defaults = () => ({
   version: 2,
   routine: { rows: defaultRows(), checks: {}, pauses: defaultPauses(), over: {} },
   habits: [],            // {id,name,freq:{type:"daily"|"days"|"weekly",days:[0-6],perWeek:n},rowId|null,created:"AAAA-MM-DD"}
   habitLog: {},          // "AAAA-MM-DD|habitId": true   (só hábitos sem vínculo com a Rotina)
+  goalTpl: defaultGoalTpl(),   // metas fixas: viram as metas de cada semana nova (1 vez por semana)
+  goalTplWeek: null,
   goals: [],             // metas da semana: {id,title,week:"segunda ISO",target:n,unit:"vezes",step:n,value:n,doneAt}  (máx. 3 por semana)
   skills: [],            // habilidades: {id,name,steps:[{id,title,done,doneAt}],created}
   water: {},             // "AAAA-MM-DD": ml bebidos no dia
@@ -78,7 +82,7 @@ function sanitize(raw) {
   const goals = (Array.isArray(o.goals) ? o.goals : []).filter(g => g && isStr(g.id) && isStr(g.title) && g.title.trim() && isDate(g.week)).map(g => {
     const isNew = Number(g.target) > 0; // metas antigas (progresso 0–100%) viram "x de 100 %"
     const target = isNew ? r1(+g.target) : 100, value = isNew ? r1(Math.max(0, +g.value || 0)) : (g.status === "done" ? 100 : Math.min(100, num(g.progress, 0) ?? 0));
-    return { id: g.id, title: g.title.trim().slice(0, 60), week: g.week, target, unit: isNew ? (isStr(g.unit) ? g.unit.trim().slice(0, 14) : "") : "%", step: Number(g.step) > 0 ? r1(+g.step) : 1, value, doneAt: isDate(g.doneAt) ? g.doneAt : null, auto: ["water", "workout", "read"].includes(g.auto) ? g.auto : null };
+    return { id: g.id, title: g.title.trim().slice(0, 60), week: g.week, target, unit: isNew ? (isStr(g.unit) ? g.unit.trim().slice(0, 14) : "") : "%", step: Number(g.step) > 0 ? r1(+g.step) : 1, value, doneAt: isDate(g.doneAt) ? g.doneAt : null, auto: ["water", "workout", "read", "cardio"].includes(g.auto) ? g.auto : null };
   });
   const skills = (Array.isArray(o.skills) ? o.skills : []).filter(k => k && isStr(k.id) && isStr(k.name) && k.name.trim()).map(k => ({
     id: k.id, name: k.name.trim().slice(0, 40), created: isDate(k.created) ? k.created : iso(now()),
@@ -102,7 +106,8 @@ function sanitize(raw) {
     if (w.kind === "muscle") { const sets = num(w.sets, 1), reps = num(w.reps, 1), kg = Number(w.kg); return isStr(w.ex) && sets !== null && reps !== null ? { id: w.id, date: w.date, kind: "muscle", ex: w.ex.slice(0, 40), sets: Math.min(99, sets), reps: Math.min(999, reps), kg: kg > 0 && kg <= 999 ? Math.round(kg * 2) / 2 : null } : null; }
     const min = num(w.min, 1), km = Number(w.km); return min !== null ? { id: w.id, date: w.date, kind: "cardio", mode: ["run", "bike", "walk", "other"].includes(w.mode) ? w.mode : "other", min: Math.min(1440, min), km: km > 0 && km <= 999 ? r1(km) : null } : null;
   }).filter(Boolean);
-  return { version: 2, routine: rout, habits, habitLog: log, goals, skills, water, settings, priorities: pr, reviews: rev, reminders, library: { books, featured: isStr(L.featured) ? L.featured : null }, readingLog, workouts };
+  const goalTpl = Array.isArray(o.goalTpl) ? o.goalTpl.filter(t => t && isStr(t.title) && t.title.trim() && Number(t.target) > 0).slice(0, 6).map(t => ({ title: t.title.trim().slice(0, 60), target: r1(+t.target), unit: isStr(t.unit) ? t.unit.trim().slice(0, 14) : "", step: Number(t.step) > 0 ? r1(+t.step) : 1, auto: ["water", "workout", "read", "cardio"].includes(t.auto) ? t.auto : null })) : d.goalTpl;
+  return { version: 2, routine: rout, goalTpl, goalTplWeek: isDate(o.goalTplWeek) ? o.goalTplWeek : null, habits, habitLog: log, goals, skills, water, settings, priorities: pr, reviews: rev, reminders, library: { books, featured: isStr(L.featured) ? L.featured : null }, readingLog, workouts };
 }
 
 /* ---------- migração v1 -> v2 (somente leitura do v1) ---------- */
