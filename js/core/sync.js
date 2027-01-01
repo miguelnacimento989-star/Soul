@@ -72,6 +72,7 @@ function applyRemote(rem) {
   state = sanitize(rem.data); markTouched(); persist();
   syn = { baseAt: rem.updated_at, dirty: false, lastOk: new Date().toISOString() }; jset(SYNC_K, syn);
   setSync("ok"); emit("cloud");
+  if (typeof applyGoalTpl === "function") applyGoalTpl();   // dados novos da nuvem: garante as metas fixas da semana
 }
 async function pushLocal(base, v0) {
   const ua = base === null ? await createRemote() : await patchRemote(base);
