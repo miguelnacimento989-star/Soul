@@ -44,6 +44,7 @@ const defaults = () => ({
   habitLog: {},          // "AAAA-MM-DD|habitId": true   (só hábitos sem vínculo com a Rotina)
   goalTpl: defaultGoalTpl(),   // metas fixas: viram as metas de cada semana nova (1 vez por semana)
   goalTplWeek: null,
+  skTplClean: false,     // limpeza única das etapas de teste nas habilidades prontas
   goals: [],             // metas da semana: {id,title,week:"segunda ISO",target:n,unit:"vezes",step:n,value:n,doneAt}  (máx. 3 por semana)
   skills: [],            // habilidades: {id,name,steps:[{id,title,done,doneAt}],created}
   water: {},             // "AAAA-MM-DD": ml bebidos no dia
@@ -110,7 +111,7 @@ function sanitize(raw) {
     const min = num(w.min, 1), km = Number(w.km); return min !== null ? { id: w.id, date: w.date, kind: "cardio", mode: ["run", "bike", "walk", "other"].includes(w.mode) ? w.mode : "other", min: Math.min(1440, min), km: km > 0 && km <= 999 ? r1(km) : null } : null;
   }).filter(Boolean);
   const goalTpl = Array.isArray(o.goalTpl) ? o.goalTpl.filter(t => t && isStr(t.title) && t.title.trim() && Number(t.target) > 0).slice(0, 6).map(t => ({ title: t.title.trim().slice(0, 60), target: r1(+t.target), unit: isStr(t.unit) ? t.unit.trim().slice(0, 14) : "", step: Number(t.step) > 0 ? r1(+t.step) : 1, auto: ["water", "workout", "read", "cardio"].includes(t.auto) ? t.auto : null })) : d.goalTpl;
-  return { version: 2, routine: rout, goalTpl, goalTplWeek: isDate(o.goalTplWeek) ? o.goalTplWeek : null, habits, habitLog: log, goals, skills, water, settings, priorities: pr, reviews: rev, reminders, library: { books, featured: isStr(L.featured) ? L.featured : null }, readingLog, workouts };
+  return { version: 2, routine: rout, goalTpl, goalTplWeek: isDate(o.goalTplWeek) ? o.goalTplWeek : null, skTplClean: !!o.skTplClean, habits, habitLog: log, goals, skills, water, settings, priorities: pr, reviews: rev, reminders, library: { books, featured: isStr(L.featured) ? L.featured : null }, readingLog, workouts };
 }
 
 /* ---------- migração v1 -> v2 (somente leitura do v1) ---------- */

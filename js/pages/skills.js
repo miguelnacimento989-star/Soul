@@ -20,6 +20,14 @@ actions.skTplApply = () => {
   }); });
   localStorage.setItem("soul.sktpl", "1"); toast("Habilidades adicionadas");
 };
+/* Limpeza única (pedida pelo usuário): nas 4 habilidades prontas, remove etapas de teste que não fazem parte do modelo. Só roda depois de o modelo estar completo e uma única vez (marca sincronizada). */
+const tplFind = (s, t) => s.skills.find(x => norm(x.name) === norm(t.name) || (t.name === "Culinária básica" && norm(x.name).startsWith("culin")));
+function skTplCleanOnce() {
+  if (state.skTplClean || (typeof meta !== "undefined" && meta.demo)) return;
+  const ready = SK_TPL.every(t => { const k = tplFind(state, t); return k && t.steps.filter(([ti]) => k.steps.some(y => norm(y.title) === norm(ti))).length >= 6; });
+  if (!ready) return;
+  commit(s => { SK_TPL.forEach(t => { const k = tplFind(s, t), keep = new Set(t.steps.map(([ti]) => norm(ti))); if (k) k.steps = k.steps.filter(y => keep.has(norm(y.title))); }); s.skTplClean = true; });
+}
 
 function renderSkills() {
   const cards = state.skills.map(k => { const f = skillInfo(k);
