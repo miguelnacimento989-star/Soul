@@ -41,14 +41,16 @@ function openGoal(g) {
      <div class="two"><label class="lb">Quanto (opcional)<input class="inp num" id="g-n" inputmode="decimal" value="${g && !(g.target === 1 && !g.unit) ? fmtN(g.target) : ""}" placeholder="3"></label><label class="lb">Unidade<input class="inp" id="g-u" maxlength="14" value="${esc(g?.unit || "")}" placeholder="vezes, páginas, h"></label></div>
      <div class="hint" id="g-h">Deixe “Quanto” em branco para uma meta de fazer ou não fazer (um toque conclui).</div>
      <div class="two" id="g-2" ${g?.auto ? "hidden" : ""}><label class="lb">Cada toque no + soma<input class="inp num" id="g-s" inputmode="decimal" value="${g ? fmtN(g.step) : "1"}"></label>${g ? `<label class="lb">Feito até agora<input class="inp num" id="g-v" inputmode="decimal" value="${fmtN(g.value)}"></label>` : ""}</div>
+     <label class="lb">Como conta<select class="inp" id="g-ak" data-c="goalAuto"><option value="">Manual (eu somo no +)</option>${Object.keys(AUTO_GOALS).map(k => `<option value="${k}" ${g?.auto === k ? "selected" : ""}>Automática · ${({ cardio: "cardio", water: "água", workout: "dias de treino", read: "leitura" })[k]}</option>`).join("")}</select></label>
      <div class="hint" id="g-auto" ${g?.auto ? "" : "hidden"}>${au(g?.auto)}</div>
      <div class="err" id="g-e" role="alert"></div>
      <div class="acts" id="g-a"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="goalSave">Salvar</button></div>${g ? `<div class="acts"><button class="btn dg gh" data-a="goalDel">${ic("trash")}Excluir meta</button></div>` : ""}
      <div class="acts" id="g-c" hidden><span class="muted" style="align-self:center;flex:2">Excluir esta meta?</span><button class="btn" data-a="goalDelNo">Não</button><button class="btn pr" data-a="goalDelYes">Excluir</button></div>`);
 }
 const numIn = v => Number(String(v).trim().replace(",", "."));
+changes.goalAuto = el => { goalEd.auto = el.value || null; $("g-auto").hidden = !goalEd.auto; $("g-auto").textContent = goalEd.auto ? `Meta automática: conta sozinha ${AUTO_GOALS[goalEd.auto]}.` : ""; $("g-2").hidden = !!goalEd.auto; };
 actions.goalEx = el => {
-  const x = GOAL_EX[+el.dataset.i]; goalEd.auto = x[5]; $("g-auto").hidden = !x[5]; $("g-auto").textContent = x[5] ? `Meta automática: conta sozinha ${AUTO_GOALS[x[5]]}.` : ""; $("g-2").hidden = !!x[5];
+  const x = GOAL_EX[+el.dataset.i]; goalEd.auto = x[5]; $("g-ak").value = x[5] || ""; $("g-auto").hidden = !x[5]; $("g-auto").textContent = x[5] ? `Meta automática: conta sozinha ${AUTO_GOALS[x[5]]}.` : ""; $("g-2").hidden = !!x[5];
   $("g-t").value = x[1]; $("g-n").value = fmtN(x[5] === "water" ? waterCfg().cups * 7 : x[2]); $("g-u").value = x[3]; $("g-s").value = fmtN(x[4]);
   document.querySelectorAll(".gex .tab").forEach((b, i) => b.setAttribute("aria-pressed", String(i === +el.dataset.i)));
 };
