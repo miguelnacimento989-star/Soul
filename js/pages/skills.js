@@ -42,7 +42,13 @@ function renderSkills() {
     ${cards ? `<div class="skgrid">${cards}</div>` : `<div class="card"><div class="empty c"><div class="ico">${ic("medal")}</div><b>Nenhuma habilidade ainda</b><span>Crie uma habilidade que você quer melhorar, como direção de moto, e quebre em etapas.</span><button class="btn pr sm" data-a="skNew">${ic("plus")}Criar habilidade</button></div></div>`}`;
 }
 changes.stepChk = el => toggleStep(el.dataset.sk, el.dataset.id);
-actions.stepDel = el => deleteStep(el.dataset.sk, el.dataset.id);
+let stDel = null;
+actions.stepDel = el => {
+  const k = getSk(el.dataset.sk), t = k?.steps.find(x => x.id === el.dataset.id); if (!t) return; stDel = { sk: k.id, id: t.id };
+  openModal(mh("Excluir esta etapa?", esc(k.name)) + `<p class="muted" style="margin:0 0 14px;line-height:1.45">“${esc(t.title)}”${t.need > 1 ? ` (${t.count} de ${t.need} feitas)` : ""}<br>Isso não pode ser desfeito.</p>
+    <div class="acts"><button class="btn gh" data-a="close">Cancelar</button><button class="btn pr" data-a="stepDelYes">${ic("trash")}Excluir etapa</button></div>`);
+};
+actions.stepDelYes = () => { if (stDel) deleteStep(stDel.sk, stDel.id); stDel = null; closeModal(); toast("Etapa excluída"); };
 actions.stepAdd = el => { const inp = $("st-" + el.dataset.id), t = inp.value.trim(); if (!t) { inp.focus(); return; } addStep(el.dataset.id, t, Number($("sn-" + el.dataset.id)?.value) || 1); if (!matchMedia("(pointer:coarse)").matches) $("st-" + el.dataset.id)?.focus(); };
 actions.stepBump = el => bumpStep(el.dataset.sk, el.dataset.id, 1);
 actions.stepUndo = el => bumpStep(el.dataset.sk, el.dataset.id, -1);
